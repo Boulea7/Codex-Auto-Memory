@@ -1,64 +1,52 @@
 # Codex Auto Memory
 
-> 让 Codex 在后续会话里延续项目上下文，同时把记忆保留在你能直接查看和编辑的 Markdown 里。
+[简体中文](./README.md) · [繁體中文](./README.zh-TW.md) · [English](./README.en.md) · [日本語](./README.ja.md) · [Русский](./README.ru.md)
 
-[简体中文](./README.md) | [繁體中文](./README.zh-TW.md) | [English](./README.en.md) | [日本語](./README.ja.md)
+Codex Auto Memory 把项目约定、偏好和决策写进本地的 `MEMORY.md` 和主题文件。下次启动 Codex 前，你可以直接编辑 Markdown，检查哪些内容会带入新会话。
 
-`codex-auto-memory` 让 Codex 在跨会话协作里继续带着项目上下文、偏好和关键决策工作，同时保持 `MEMORY.md`、topic files 和相关检查入口都在本地。你不需要额外的数据库，也不用把“记忆”交给一个看不见的黑盒。
+## 安装与验证
 
-## 为什么用它
-
-- 把未来仍然有用的信息从 Codex 会话里提取出来，并在后续会话里带回来。
-- 保持 `MEMORY.md` 与 topic files 作为可读、可改、可审计的主表面。
-- 通过 `cam memory`、`cam recall`、`cam session` 这组命令，在把记忆带回工作流之前先检查它。
-
-## 安装前提
-
-- `Node 20+`
-- 源码安装路径需要 `pnpm`
-
-## 安装
-
-### 用 Claude Code / OpenCode / Codex 让 agent 帮你装
-
-如果你更习惯让 coding agent 直接完成安装，可以把下面这段提示词原样复制给 Claude Code、OpenCode 或 Codex：
-
-```text
-Install codex-auto-memory on this machine for me.
-
-Use the npm install path from this README first:
-npm install --global codex-auto-memory
-
-After that:
-1. Verify the install with `cam --version`
-2. In the current repository, check whether codex-auto-memory is already initialized
-3. If it is not initialized, run `cam init`
-4. Show me the exact commands you ran and the results
-
-If the npm package is unavailable, fall back to the GitHub Release tarball install path from this README instead of inventing another route.
-Do not modify unrelated files.
-```
-
-### npm
-
-这是最省事的安装路径：
+需要 Node 20+。`cam run` 还需要已配置好的 Codex CLI。安装后，进入一个临时 Git 仓库试用。
 
 ```bash
 npm install --global codex-auto-memory
+cam --version
+cam init
+cam memory
 ```
+
+`cam --version` 应输出版本号。`cam init` 会显示存储路径，创建缺失的 `codex-auto-memory.json` 和 `.codex-auto-memory.local.json`，并把后者加入 `.gitignore`。`--force` 会覆盖已有配置。
+
+## 试存一条项目约定
+
+```bash
+cam remember "camdemo Use pnpm for tests" --scope project
+cam recall search camdemo --scope project
+cam memory --print-startup
+```
+
+搜索结果应包含 `camdemo`。最后一条命令可预览启动记忆。确认内容可以交给 Codex 后，运行 `cam run`。会话结束后，工具会尝试从本次会话记录提取长期记忆。默认提取器会调用 Codex，请勿写入敏感信息。
+
+| cam | Codex Auto Memory |
+| --- | --- |
+| `cam memory --recent` | 查看存储位置和最近的同步记录 |
+| `cam session status` | 检查会话衔接状态。新配置默认关闭自动加载和保存，长期记忆仍可使用 |
+| `cam forget camdemo --scope project --archive` | 仅归档项目内匹配的示例。省略 `--archive` 会删除所有匹配项 |
+
+## 其他安装方式
 
 ### GitHub Release tarball
 
-如果你想安装指定版本的打包产物，使用 GitHub Release tarball：
+从 [GitHub Releases](https://github.com/Boulea7/Codex-Auto-Memory/releases) 选择版本，用不带 `v` 的版本号替换两处 `<version>` 后运行下载命令。安装命令也要替换版本号。
 
 ```bash
-curl -LO https://github.com/Boulea7/Codex-Auto-Memory/releases/download/v<version>/codex-auto-memory-<version>.tgz
+curl -fLO https://github.com/Boulea7/Codex-Auto-Memory/releases/download/v<version>/codex-auto-memory-<version>.tgz
 npm install --global ./codex-auto-memory-<version>.tgz
 ```
 
-### 源码安装并构建
+### 源码安装
 
-如果你要改源码，或者想直接从仓库本地运行：
+在源码仓库根目录使用 pnpm 10.11.0。
 
 ```bash
 pnpm install
@@ -66,41 +54,21 @@ pnpm build
 pnpm link --global
 ```
 
-## 第一个命令
+<details>
+<summary>请 Claude Code、OpenCode 或 Codex 代装</summary>
 
-```bash
-cam init
-cam run
+```text
+Install codex-auto-memory with npm install --global codex-auto-memory.
+If unavailable, use the GitHub Release tarball instructions in this README.
+Verify with cam --version. Check whether this repository is initialized.
+Run cam init only if needed. Do not overwrite existing configuration or
+change unrelated files. Report the commands you ran and the results.
 ```
 
-安装完成后，最常用的检查命令是：
+</details>
 
-```bash
-cam memory
-cam recall search "<query>"
-cam session status
-cam remember "<memory>"
-cam forget "<memory>" --archive
-```
+## [文档中心（简体中文）](./docs/README.md)
 
-## 文档
-
-- [文档中心（简体中文）](./docs/README.md)
-- [架构设计（简体中文）](./docs/architecture.md)
-- [Session continuity（English）](./docs/session-continuity.md)
-- [Release checklist（English）](./docs/release-checklist.md)
-
-## 社区与仓库健康
-
-- [SUPPORT.md](./SUPPORT.md)
-- [SECURITY.md](./SECURITY.md)
-- [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)
-- [Issue Chooser](https://github.com/Boulea7/Codex-Auto-Memory/issues/new/choose)
-
-## 当前状态
-
-项目目前仍然是 Codex-first、Markdown-first 的本地记忆工具。更细的集成边界、宿主差异和迁移说明都放在文档中心。
-
-## 许可
-
-[Apache-2.0](./LICENSE)
+- [架构设计](./docs/architecture.md) · [会话衔接（英文）](./docs/session-continuity.md) · [发布清单（英文）](./docs/release-checklist.md)
+- [参与贡献](./CONTRIBUTING.md) · [提交问题](https://github.com/Boulea7/Codex-Auto-Memory/issues/new/choose) · [SUPPORT.md](./SUPPORT.md)
+- [SECURITY.md](./SECURITY.md) · [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) · [Apache-2.0](./LICENSE)

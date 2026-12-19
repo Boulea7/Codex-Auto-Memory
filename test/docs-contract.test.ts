@@ -28,6 +28,8 @@ describe("docs contract", () => {
     const readmeTw = await readDoc("README.zh-TW.md");
     const readmeEn = await readDoc("README.en.md");
     const readmeJa = await readDoc("README.ja.md");
+    const readmeRu = await readDoc("README.ru.md");
+    const docsReadmeRu = await readDoc("docs/README.ru.md");
     const docsReadme = await readDoc("docs/README.md");
     const docsReadmeEn = await readDoc("docs/README.en.md");
     const docsReadmeJa = await readDoc("docs/README.ja.md");
@@ -44,7 +46,7 @@ describe("docs contract", () => {
     const packageJson = JSON.parse(await readDoc("package.json")) as PackageJsonContract;
     const issueChooserUrl = "https://github.com/Boulea7/Codex-Auto-Memory/issues/new/choose";
 
-    for (const landing of [readme, readmeTw, readmeEn, readmeJa]) {
+    for (const landing of [readme, readmeTw, readmeEn, readmeJa, readmeRu]) {
       expect(landing).toContain("Node 20+");
       expect(landing).toContain("cam run");
       expect(landing).toContain("cam memory");
@@ -52,6 +54,8 @@ describe("docs contract", () => {
       expect(landing).toContain("cam session status");
       expect(landing).toContain("npm install --global ./codex-auto-memory-<version>.tgz");
       expect(landing).toContain("npm install --global codex-auto-memory");
+      expect(landing).toContain("(./CONTRIBUTING.md)");
+      expect(landing).toContain("(./README.ru.md)");
       expect(landing).toContain("SUPPORT.md");
       expect(landing).toContain("SECURITY.md");
       expect(landing).toContain("CODE_OF_CONDUCT.md");
@@ -73,7 +77,11 @@ describe("docs contract", () => {
     expect(readmeTw).not.toContain("這輪 `0.1.1`");
     expect(readmeTw).toContain("[文件中心（繁體中文）](./docs/README.zh-TW.md)");
 
-    for (const docsHub of [docsReadme, docsReadmeEn, docsReadmeJa, docsReadmeTw]) {
+    expect(readmeRu).toContain("(./docs/README.ru.md)");
+    expect(docsReadmeRu).toContain("(../README.ru.md)");
+
+    for (const docsHub of [docsReadme, docsReadmeEn, docsReadmeJa, docsReadmeTw, docsReadmeRu]) {
+      expect(docsHub).toContain("(./README.ru.md)");
       expect(docsHub).toContain("SUPPORT.md");
       expect(docsHub).toContain("SECURITY.md");
       expect(docsHub).toContain("CODE_OF_CONDUCT.md");
@@ -114,6 +122,8 @@ describe("docs contract", () => {
         "README.zh-TW.md",
         "README.en.md",
         "README.ja.md",
+        "README.ru.md",
+        "CONTRIBUTING.md",
         "CHANGELOG.md",
         "SUPPORT.md",
         "SECURITY.md",

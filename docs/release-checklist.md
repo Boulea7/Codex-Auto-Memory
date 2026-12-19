@@ -5,9 +5,9 @@ Use this checklist before cutting any alpha or beta release of `codex-auto-memor
 ## Product contract checks
 
 - Confirm the README still matches current CLI behavior.
-- Confirm all four landing pages and all four docs hubs still describe the same product boundary, release posture, and command surface:
-  - `README.md`, `README.zh-TW.md`, `README.en.md`, `README.ja.md`
-  - `docs/README.md`, `docs/README.zh-TW.md`, `docs/README.en.md`, `docs/README.ja.md`
+- Confirm all five landing pages and all five docs hubs still describe the same product boundary, release posture, and command surface:
+  - `README.md`, `README.zh-TW.md`, `README.en.md`, `README.ja.md`, `README.ru.md`
+  - `docs/README.md`, `docs/README.zh-TW.md`, `docs/README.en.md`, `docs/README.ja.md`, `docs/README.ru.md`
   - `docs/architecture.md` and `docs/architecture.en.md`
   - `docs/native-migration.md` and `docs/native-migration.en.md`
 - Confirm the landing pages still present install routes truthfully:
@@ -41,7 +41,7 @@ Use this checklist before cutting any alpha or beta release of `codex-auto-memor
 - Run `pnpm test:tarball-install-smoke`
 - Run `pnpm pack:check`
 - Run `pnpm pack:release` when you want the exact `.tgz` that release automation will attach and publish.
-- Confirm `package.json.files` still whitelists the release-facing surfaces you intend to ship: `dist`, `docs`, `schemas`, the multilingual READMEs, `SUPPORT.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, and `LICENSE`.
+- Confirm `package.json.files` still whitelists the release-facing surfaces you intend to ship: `dist`, `docs`, `schemas`, the multilingual READMEs, `CONTRIBUTING.md`, `SUPPORT.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, and `LICENSE`.
 - Confirm `pnpm build` still starts from a clean `dist/` directory so `npm pack` cannot accidentally pick up stale compiled artifacts from an older tree shape.
 - If you add new generated outputs beyond `dist/`, keep their cleanup path aligned with the build and pack workflow instead of letting release tarballs accumulate leftovers.
 - After `pnpm build`, prefer validating release-facing CLI behavior through `node dist/cli.js ...` rather than `tsx src/cli.ts`.

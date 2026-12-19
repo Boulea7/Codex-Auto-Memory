@@ -223,6 +223,8 @@ describe("tarball install smoke", () => {
       "README.zh-TW.md",
       "README.en.md",
       "README.ja.md",
+      "README.ru.md",
+      "CONTRIBUTING.md",
       "SUPPORT.md",
       "SECURITY.md",
       "CODE_OF_CONDUCT.md",
@@ -230,6 +232,7 @@ describe("tarball install smoke", () => {
       "docs/README.zh-TW.md",
       "docs/README.en.md",
       "docs/README.ja.md",
+      "docs/README.ru.md",
       "docs/release-checklist.md"
     ]) {
       await expect(

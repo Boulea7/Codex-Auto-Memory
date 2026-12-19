@@ -16,7 +16,9 @@ pnpm test:dist-cli-smoke
 pnpm test:tarball-install-smoke
 ```
 
-Use Node 20+ and `pnpm`.
+Use Node 20+ and pnpm 10.11.0 as pinned in [package.json](./package.json). After installing dependencies, run `pnpm dev --help` to check the source CLI. Compare it with `node dist/cli.js --help` after building. Use a disposable project for write commands such as `cam init`.
+
+For the full Ubuntu verification sequence, run `pnpm verify:ci`. In the [PR template](https://github.com/Boulea7/Codex-Auto-Memory/blob/main/.github/pull_request_template.md), report which checks you ran and any gaps.
 
 `pnpm test` is the default source-level suite. Build-dependent release checks stay explicit in
 `pnpm test:dist-cli-smoke` and `pnpm test:tarball-install-smoke`.
@@ -71,21 +73,22 @@ Use Node 20+ and `pnpm`.
 
 If your change affects one of these areas, update the matching file:
 
-- host behavior parity: `docs/host-reference.md`
+- host behavior parity: [host surfaces](./docs/host-surfaces.md)
 - internals and storage model: `docs/architecture.md`
 - reviewer continuity contract: `docs/session-continuity.md`
 - release-time reviewer checks: `docs/release-checklist.md`
 - future native compatibility: `docs/native-migration.md`
 - integration direction and host boundaries: `docs/integration-strategy.md`, `docs/host-surfaces.md`
-- onboarding and positioning: `README.md` and `README.en.md`
+- onboarding and positioning: all five landing pages and their docs hubs
 
-The repository now uses four public landing pages and four docs hubs:
+The repository now uses five public landing pages and five docs hubs:
 
 - `README.md` is the default Chinese landing page
 - `README.zh-TW.md` is the Traditional Chinese landing page
 - `README.en.md` is the English landing page
 - `README.ja.md` is the Japanese landing page
-- `docs/README.md`, `docs/README.zh-TW.md`, `docs/README.en.md`, and `docs/README.ja.md` are the matching docs hubs
+- `README.ru.md` is the Russian landing page
+- `docs/README.md`, `docs/README.zh-TW.md`, `docs/README.en.md`, `docs/README.ja.md`, and `docs/README.ru.md` are the matching docs hubs
 - `docs/architecture.*` and `docs/native-migration.*` currently provide the deepest technical overview in Chinese and English
 - `docs/session-continuity.md` and `docs/release-checklist.md` are English-first maintainer/reviewer docs and should still be updated when reviewer surfaces or command contracts change
 - `docs/integration-strategy.md` and `docs/host-surfaces.md` are currently Chinese-first strategy docs and should be kept aligned with the public README posture

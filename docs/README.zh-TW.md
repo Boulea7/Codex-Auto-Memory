@@ -1,6 +1,6 @@
 # 文件中心
 
-[简体中文](./README.md) | [繁體中文](./README.zh-TW.md) | [English](./README.en.md) | [日本語](./README.ja.md)
+[简体中文](./README.md) · [繁體中文](./README.zh-TW.md) · [English](./README.en.md) · [日本語](./README.ja.md) · [Русский](./README.ru.md)
 
 依照你現在要做的事選入口即可。
 
@@ -46,7 +46,7 @@
 
 ## 語言說明
 
-- landing README 現在提供四種語言。
-- docs hub 也提供四種語言入口。
-- 詳細設計文件尚未做到四語全覆蓋，所以索引表會直接標出每篇文件目前可用的語言。
+- landing README 現在提供五種語言。
+- docs hub 也提供五種語言入口。
+- 詳細設計文件尚未做到五語全覆蓋，所以索引表會直接標出每篇文件目前可用的語言。
 - 如果你只想先抓閱讀順序，先看上面的「從這裡開始」。

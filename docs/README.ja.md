@@ -1,6 +1,6 @@
 # Documentation Hub
 
-[简体中文](./README.md) | [繁體中文](./README.zh-TW.md) | [English](./README.en.md) | [日本語](./README.ja.md)
+[简体中文](./README.md) · [繁體中文](./README.zh-TW.md) · [English](./README.en.md) · [日本語](./README.ja.md) · [Русский](./README.ru.md)
 
 今の作業に合う入口をここから選べます。
 
@@ -46,7 +46,7 @@
 
 ## 言語メモ
 
-- landing README は 4 言語あります。
-- docs hub も 4 言語の入口を用意しました。
+- landing README は 5 言語あります。
+- docs hub も 5 言語の入口を用意しました。
 - 詳細ドキュメントはまだ完全翻訳ではないため、この一覧で利用可能な言語を明示しています。
 - 読み順だけ決めたい場合は、まず上の「先に読むもの」を見てください。
