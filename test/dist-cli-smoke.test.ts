@@ -2985,7 +2985,7 @@ fs.writeFileSync(${JSON.stringify(capturedArgsPath)}, JSON.stringify(process.arg
 
     const result = runCli(repoDir, ["exec", "continue"], {
       entrypoint: "dist",
-      env: { HOME: homeDir }
+      env: { HOME: homeDir, CAM_WRAPPER_INJECTION: undefined }
     });
 
     expect(result.exitCode, result.stderr).toBe(0);

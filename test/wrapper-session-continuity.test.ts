@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runWrappedCodex } from "../src/lib/commands/wrapper.js";
 import { runDream } from "../src/lib/commands/dream.js";
 import { MemoryStore } from "../src/lib/domain/memory-store.js";
@@ -50,12 +50,17 @@ async function writeProjectConfig(
   await writeCamConfig(repoDir, projectConfig, nextLocalConfig);
 }
 
+beforeEach(() => {
+  vi.stubEnv("CAM_WRAPPER_INJECTION", undefined);
+});
+
 afterEach(async () => {
   if (originalSessionsDir === undefined) {
     delete process.env.CAM_CODEX_SESSIONS_DIR;
   } else {
     process.env.CAM_CODEX_SESSIONS_DIR = originalSessionsDir;
   }
+  vi.unstubAllEnvs();
   await cleanupTempDirs(tempDirs);
 });
 

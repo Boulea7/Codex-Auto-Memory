@@ -170,17 +170,15 @@ export async function runWrappedCodex(
   forwardedArgs: string[]
 ): Promise<number> {
   const runtime = await buildRuntimeContext(cwd);
-  const startup = await compileStartupPayload(cwd);
-  const existingBaseInstructions = await readCodexBaseInstructions();
+  const inject = process.env.CAM_WRAPPER_INJECTION !== "off";
+  const startup = inject ? await compileStartupPayload(cwd) : "";
+  const existingBaseInstructions = inject ? await readCodexBaseInstructions() : "";
   const before = await listRolloutFiles();
   const startedAtMs = Date.now();
 
-  const args = await runtimeInjector.buildArgs(
-    mode,
-    forwardedArgs,
-    existingBaseInstructions,
-    startup
-  );
+  const args = inject
+    ? await runtimeInjector.buildArgs(mode, forwardedArgs, existingBaseInstructions, startup)
+    : mode === "run" ? forwardedArgs : [mode, ...forwardedArgs];
 
   const exitCode = await runCommand(
     runtime.loadedConfig.config.codexBinary,
