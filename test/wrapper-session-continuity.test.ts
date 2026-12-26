@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runWrappedCodex } from "../src/lib/commands/wrapper.js";
+import * as dream from "../src/lib/domain/dream-sidecar.js";
 import { runDream } from "../src/lib/commands/dream.js";
 import { MemoryStore } from "../src/lib/domain/memory-store.js";
 import { detectProjectContext } from "../src/lib/domain/project-context.js";
@@ -51,6 +52,7 @@ async function writeProjectConfig(
 }
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   if (originalSessionsDir === undefined) {
     delete process.env.CAM_CODEX_SESSIONS_DIR;
   } else {
@@ -297,6 +299,34 @@ describe("runWrappedCodex with session continuity", () => {
     expect(baseInstructionsArg!.indexOf("Top durable refs:")).toBeLessThan(
       baseInstructionsArg!.indexOf("Read-only team memory hints (non-canonical):")
     );
+  }, 30_000);
+
+  it("omits top durable refs archived after the initial startup block was compiled", async () => {
+    const repoDir = await tempDir("cam-wrapper-archive-repo-");
+    const sessionsDir = await tempDir("cam-wrapper-archive-rollouts-");
+    await initRepo(repoDir);
+    process.env.CAM_CODEX_SESSIONS_DIR = sessionsDir;
+    const { capturedArgsPath, mockCodexPath } = await writeWrapperMockCodex(repoDir, sessionsDir, {
+      sessionId: "session-wrapper-archive",
+      message: "Continue."
+    });
+    const config = configJson({ codexBinary: mockCodexPath });
+    const autoMemoryDirectory = await tempDir("cam-wrapper-archive-memory-");
+    await writeProjectConfig(repoDir, config, { autoMemoryDirectory });
+    const store = new MemoryStore(detectProjectContext(repoDir), { ...config, autoMemoryDirectory });
+    await store.ensureLayout();
+    await store.remember("project", "workflow", "lint", "Run lint before merging.", [], "Manual note.");
+
+    const inspect = dream.ensureDreamSidecarFresh;
+    vi.spyOn(dream, "ensureDreamSidecarFresh").mockImplementationOnce(async (runtime) => {
+      await store.forget("project", "lint", { archive: true });
+      return inspect(runtime);
+    });
+    expect(await runWrappedCodex(repoDir, "exec", ["continue"])).toBe(0);
+    const args = JSON.parse(await fs.readFile(capturedArgsPath, "utf8")) as string[];
+    const instructions = args.find((arg) => arg.startsWith("base_instructions="));
+    expect(instructions).toContain("Run lint before merging.");
+    expect(instructions).not.toContain("Top durable refs:");
   }, 30_000);
 
   it("auto-builds dream sidecar for wrapper startup when enabled", async () => {
