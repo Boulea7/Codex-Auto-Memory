@@ -249,3 +249,59 @@ it("preserves snapshots but withholds stale startup refs after a fully withdrawn
     .rejects.toMatchObject({ code: "ENOENT" });
   expect(await fs.readFile(snapshot, "utf8")).toBe(before);
 });
+
+it("skips internal and child candidates only during automatic sync selection", async () => {
+  const file = await fixture([]);
+  const cwd = await isolateProject(file);
+  for (const [name, source] of [
+    ["y", { subagent: "review" }], ["z", { internal: "guardian" }]
+  ] as const) {
+    const candidate = path.join(cwd, `rollout-${name}.jsonl`);
+    await fs.writeFile(candidate, JSON.stringify({
+      type: "session_meta", payload: { id: other, cwd, timestamp, source }
+    }));
+    expect(await runSync({ cwd, rollout: candidate })).toBe(
+      `Skipped ${candidate}; subagent rollout evidence is not eligible for durable sync.`
+    );
+  }
+  expect(await runSync({ cwd })).toBe("No memory updates were generated for rollout-fixture.jsonl.");
+});
+
+function call(name: string) {
+  return { type: "response_item", payload: {
+    type: "function_call", call_id: "shared", name, arguments: "{}"
+  } };
+}
+
+function output(text: string, turnId?: string) {
+  return { type: "response_item", payload: {
+    type: "function_call_output", call_id: "shared", output: text,
+    internal_chat_message_metadata_passthrough: { turn_id: turnId }
+  } };
+}
+
+it("omits overlapping results, accepts subsequent reuse and ignores stale outputs", async () => {
+  const file = await fixture([
+    event("task_started", { turn_id: "a" }), completed("a", user("u", "start")),
+    call("A"), call("B"), output("B"), output("A"), call("C"), output("C"),
+    event("task_complete", { turn_id: "a" }),
+    event("task_started", { turn_id: "b" }), completed("b", user("u", "next")),
+    call("D"), output("late", "a"), output("D"), output("duplicate")
+  ]);
+  expect((await parseRolloutEvidence(file))?.toolCalls.map(c => c.output)).toEqual(["", "", "C", "D"]);
+});
+
+it("rolls back the last input within a task without reviving an ambiguous tool binding", async () => {
+  const file = await fixture([
+    event("task_started", { turn_id: "a" }),
+    completed("a", user("u", "first")), call("A"),
+    completed("a", user("v", "second")), call("B"),
+    event("thread_rolled_back", { num_turns: 1 }), output("ambiguous"),
+    event("task_started", { turn_id: "b" }), completed("b", user("w", "next")),
+    call("C"), output("late", "a"), output("C")
+  ]);
+  expect(await parseRolloutEvidence(file)).toMatchObject({
+    userMessages: ["first", "next"],
+    toolCalls: [{ name: "A", output: "" }, { name: "C", output: "C" }]
+  });
+});

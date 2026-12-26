@@ -328,7 +328,11 @@ export async function findLatestProjectRollout(
 }
 
 export async function parseRolloutEvidence(filePath: string): Promise<RolloutEvidence | null> {
-  const callsById = new Map<string, RolloutToolCall>();
+  const pendingCalls = new Map<string, {
+    remaining: number;
+    call?: RolloutToolCall;
+    turnId?: string;
+  }>();
   const toolCalls: RolloutToolCall[] = [];
   const messages = new RolloutMessages();
   let sessionId = "";
@@ -367,7 +371,7 @@ export async function parseRolloutEvidence(filePath: string): Promise<RolloutEvi
         if (keep === null) return null;
         while (toolCalls.length > keep) {
           const removed = toolCalls.pop();
-          if (removed?.callId) callsById.delete(removed.callId);
+          if (removed?.callId) pendingCalls.delete(removed.callId);
         }
       } else {
         messages.add(payload, sessionId, toolCalls.length);
@@ -387,10 +391,9 @@ export async function parseRolloutEvidence(filePath: string): Promise<RolloutEvi
 
     if (item.type !== "response_item") continue;
     const metadata = payload.internal_chat_message_metadata_passthrough;
-    if (metadata && typeof metadata === "object" && "turn_id" in metadata &&
-        messages.isRemovedTurn(metadata.turn_id)) {
-      continue;
-    }
+    const turnId = metadata && typeof metadata === "object" && "turn_id" in metadata &&
+      typeof metadata.turn_id === "string" ? metadata.turn_id : messages.currentTurnId;
+    if (messages.isRemovedTurn(turnId)) continue;
     const callId = typeof payload.call_id === "string" ? payload.call_id : undefined;
     if (payload.type === "function_call") {
       const call = {
@@ -400,12 +403,18 @@ export async function parseRolloutEvidence(filePath: string): Promise<RolloutEvi
         output: callId ? "" : undefined
       };
       toolCalls.push(call);
-      // Attach outputs to the most recent call in wire order. A reused ID must
-      // not rewrite the result of an earlier call, including after a rollback.
-      if (callId) callsById.set(callId, call);
+      if (!callId) continue;
+      // Overlapping calls share no reliable output identity. Drain their
+      // results without pairing them, then allow sequential reuse again.
+      const pending = pendingCalls.get(callId);
+      pendingCalls.set(callId, pending
+        ? { remaining: pending.remaining + 1 }
+        : { remaining: 1, call, turnId });
     } else if (payload.type === "function_call_output" && callId) {
-      const call = callsById.get(callId);
-      if (call) call.output = readToolOutput(payload.output);
+      const pending = pendingCalls.get(callId);
+      if (!pending || (pending.turnId && turnId && pending.turnId !== turnId)) continue;
+      if (pending.call) pending.call.output = readToolOutput(payload.output);
+      if (--pending.remaining === 0) pendingCalls.delete(callId);
     }
   }
 

@@ -70,6 +70,10 @@ export class RolloutMessages {
     this.rollbackFloor = this.boundaries.length;
   }
 
+  get currentTurnId(): string | undefined {
+    return this.turnId;
+  }
+
   isRemovedTurn(turnId: unknown): boolean {
     return typeof turnId === "string" && this.removedTurns.has(turnId);
   }
