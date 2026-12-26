@@ -1,99 +1,91 @@
 # Contributing
 
-Thanks for helping build `codex-auto-memory`.
+## Repository map
 
-## Development Setup
+Start with the behavior you need to change. Follow the command into its implementation, then run the matching tests. Paths below are relative to the [source checkout](https://github.com/Boulea7/Codex-Auto-Memory). You can browse [source](https://github.com/Boulea7/Codex-Auto-Memory/tree/main/src) and [tests](https://github.com/Boulea7/Codex-Auto-Memory/tree/main/test) without installing anything. These links follow main. For a released version, match `cam --version` to its tag in [Releases](https://github.com/Boulea7/Codex-Auto-Memory/releases).
 
-```bash
-pnpm install
-pnpm lint
-pnpm test:docs-contract
-pnpm test:reviewer-smoke
-pnpm test:cli-smoke
-pnpm test
-pnpm build
-pnpm test:dist-cli-smoke
-pnpm test:tarball-install-smoke
+The npm package includes `dist/cli.js`, schemas and docs. Development commands below require the source checkout. For installed usage, see [setup](./README.en.md), [guides](./docs/README.en.md), [changes by version](./CHANGELOG.md) and [support](./SUPPORT.md).
+
+```text
+.
+├── src/
+│   ├── cli.ts                       CLI entry point
+│   └── lib/
+│       ├── cli/register-commands.ts command names, flags and help
+│       ├── commands/                action dispatch and output
+│       ├── runtime/                 runtime-context.ts, session source and wrapper injection
+│       ├── config/                  schema, precedence and writes
+│       ├── domain/
+│       │   ├── project-context.ts   project and worktree identity
+│       │   ├── startup-memory.ts    scope order, highlights and line budget
+│       │   ├── resume-context.ts    wrapper pointers and reviewer hints
+│       │   ├── rollout.ts           JSONL evidence and provenance
+│       │   ├── sync-service.ts      extraction, review and persistence
+│       │   ├── memory-*.ts          Markdown store, lifecycle, retrieval and audit
+│       │   ├── session-continuity*  temporary summaries, storage and recovery
+│       │   └── dream-*.ts           snapshots and promotion candidates
+│       ├── extractor/               prompts, heuristics, conflict checks and summarizers
+│       ├── integration/             host config, guidance and installable assets
+│       ├── mcp/retrieval-server.ts  read-only tools
+│       ├── security/                audit and patterns
+│       └── util/                    files, paths, processes and text
+├── schemas/                         memory operations and continuity JSON schemas
+├── test/
+│   ├── *-command.test.ts            command behavior and JSON output
+│   ├── *.test.ts                    domain tests, docs contract and smoke suites
+│   ├── fixtures/rollouts/           synthetic JSONL evidence
+│   └── helpers/                     isolated CLI, filesystem, session and MCP fixtures
+├── README*.md                       five language entry points
+├── docs/
+│   ├── README*.md                   matching language hubs
+│   ├── architecture*.md             startup and storage
+│   ├── native-migration*.md         compatibility criteria
+│   └── *.md                         feature and release guides below
+└── .github/workflows/               ci.yml and release.yml
 ```
 
-Use Node 20+ and pnpm 10.11.0 as pinned in [package.json](./package.json). After installing dependencies, run `pnpm dev --help` to check the source CLI. Compare it with `node dist/cli.js --help` after building. Use a disposable project for write commands such as `cam init`.
+### Find the implementation and tests
 
-For the full Ubuntu verification sequence, run `pnpm verify:ci`. In the [PR template](https://github.com/Boulea7/Codex-Auto-Memory/blob/main/.github/pull_request_template.md), report which checks you ran and any gaps.
+Paths in this table start at `src/lib/` and `test/` in the source checkout. Run one suite with `pnpm test test/memory-command.test.ts`. Use the dedicated smoke scripts below for built packages.
 
-`pnpm test` is the default source-level suite. Build-dependent release checks stay explicit in
-`pnpm test:dist-cli-smoke` and `pnpm test:tarball-install-smoke`.
+| Guide | Implementation | Tests |
+| --- | --- | --- |
+| [Startup](./docs/architecture.en.md#startup) · [中文](./docs/architecture.md) | `commands/wrapper.ts`, `domain/startup-memory.ts` | `memory-command.test.ts`, `wrapper-session-continuity.test.ts` |
+| [Sync](./docs/architecture.en.md#after-codex-exits) | `domain/sync-service.ts`, `extractor/` | `sync-service.test.ts`, `extractor.test.ts` |
+| [Storage](./docs/architecture.en.md#storage) | `domain/memory-store.ts`, `config/load-config.ts` | `memory-store.test.ts`, `config-loader.test.ts` |
+| [Retrieval (中文)](./docs/integration-strategy.md) | `domain/memory-retrieval.ts`, `mcp/retrieval-server.ts` | `recall-command.test.ts`, `retrieval-contract.test.ts` |
+| [Hosts (中文)](./docs/host-surfaces.md) | `integration/mcp-hosts.ts`, `integration/codex-stack.ts` | `mcp-command.test.ts`, `integrations-command.test.ts` |
+| [Continuity](./docs/session-continuity.md) | `commands/session.ts`, `domain/session-continuity-persistence.ts` | `session-command.test.ts`, `session-continuity.test.ts` |
+| [Dream (中文)](./docs/dream-reviewer-contract.md) | `commands/dream.ts`, `domain/dream-candidates.ts` | `dream-sidecar.test.ts`, `instruction-proposal.test.ts` |
+| [Native migration](./docs/native-migration.en.md) · [中文](./docs/native-migration.md) | `runtime/codex-features.ts`, `commands/doctor.ts` | `codex-features.test.ts`, `doctor-command.test.ts` |
+| [Release](./docs/release-checklist.md) | `cli/register-commands.ts`, package scripts and workflows | `docs-contract.test.ts`, `dist-cli-smoke.test.ts`, `tarball-install-smoke.test.ts` |
 
-## What to optimize for
+## Development and tests
 
-`codex-auto-memory` is a Codex-first, Markdown-first local memory tool. Good changes usually make one of these things better without hiding behavior behind extra complexity:
+Use Node 20+ and pnpm 10.11.0. Run `pnpm install --frozen-lockfile` and `pnpm dev --help`. For commands that write files, use a disposable project and isolated home directories as in `test/helpers/cli-runner.ts`.
 
-- carrying useful context across sessions
-- keeping memory files readable and editable
-- making review, recall, and release surfaces easier to trust
+| Change | Start with |
+| --- | --- |
+| Docs or packaging contract | `pnpm test:docs-contract` |
+| Continuity or reviewer output | `pnpm test:reviewer-smoke` |
+| Command behavior or host integration | `pnpm test:cli-smoke` |
+| Compiled CLI or help | `pnpm test:dist-cli-smoke` (builds first) |
+| Package contents or installed behavior | `pnpm test:tarball-install-smoke` |
 
-## Branch and PR expectations
+Run `pnpm lint` and `pnpm test` for the source suite. The two build-dependent smoke tests run separately and share `dist/`, so run them serially. For full verification use `pnpm verify:ci`. See [package scripts](./package.json) and the [release checklist](./docs/release-checklist.md).
 
-- Keep pull requests focused.
-- Explain the user-facing behavior change, not just the code diff.
-- Add or update tests for logic changes.
-- Update docs whenever behavior, config, or file layout changes.
-- Include screenshots or terminal output only when it helps explain the UX.
-- If you touch release-facing CLI behavior, validate `node dist/cli.js` or `pnpm test:dist-cli-smoke`.
-- If you touch packaging, release verification, or install-time CLI behavior, also validate `pnpm test:tarball-install-smoke`.
-- If you touch `cam integrations`, `cam mcp doctor`, or shared readiness guidance, treat the change as release-facing even when the implementation is only additive.
-- If you touch `cam mcp print-config`, `cam mcp apply-guidance`, `cam integrations apply`, Codex `AGENTS.md` guidance, or shared MCP/AGENTS snippet builders, treat the change as release-facing too.
-- If you touch `cam skills install`, skill surface selection, or runtime vs official `.agents/skills` compatibility wording, treat the change as release-facing and verify both source tests and dist/tarball smoke.
+## Pull requests
 
-## Current maintainer focus
+- Keep the change focused. Explain the user-visible effect, tests run and remaining gaps in the [PR template](https://github.com/Boulea7/Codex-Auto-Memory/blob/main/.github/pull_request_template.md).
+- Cover logic changes with tests. Update the matching docs above for behavior, configuration and file layout changes. Keep sibling languages aligned or identify any remaining gaps.
+- Verify compiled and installed behavior for changes to packaging, help, integration readiness, MCP snippets, managed `AGENTS.md` guidance or skill locations.
+- Keep the CLI stable during refactors. Favor small modules, editable Markdown and English code comments. Evaluate external patterns against the Codex workflow and its audit requirements.
 
-- Prefer structural simplification over unnecessary sprawl, but treat the issue-level memory goals and the new integration surfaces as intentional product expansion.
-- If you refactor repository structure, keep the command surface stable unless a behavior change is intentional and documented.
-- Before borrowing ideas from other memory tools, first inspect their current public docs or repository context and extract only patterns that fit this project's Markdown-first and Codex-first posture.
-- Use external research to improve module boundaries, reviewer surfaces, lifecycle semantics, and integration surfaces, while keeping the current repository out of multi-host platform sprawl.
+## Coding guidelines
 
-## Coding Guidelines
-
-- Prefer small modules with explicit responsibilities.
-- Keep file formats human-readable.
-- Avoid over-engineering. Start with the simplest version that keeps future migration possible.
-- Keep comments in English.
-- Keep reviewer-only warnings and confidence prose in audit/reviewer surfaces; they should not become continuity body content.
-- Keep `src/cli.ts` narrow. New commands should be registered through `src/lib/cli/register-commands.ts` instead of expanding the main entrypoint again.
-- Keep runtime composition in `src/lib/runtime/runtime-context.ts`; command files should depend on that runtime surface instead of rebuilding their own composition helpers.
-- Keep `src/lib/commands/session.ts` thin. Provenance selection and action dispatch belong there; reviewer-facing text/json assembly belongs in `src/lib/commands/session-presenters.ts`.
-- Keep shared continuity persistence in `src/lib/domain/session-continuity-persistence.ts` so session commands and wrapper auto-save do not drift into separate persistence code paths.
-- When touching continuity persistence, preserve the current contract split:
-  - `cam session save` = `merge`
-  - `cam session refresh` = `replace`
-  - wrapper auto-save = `merge`
-- Do not hard-merge the rollout selection rules for `cam session refresh` and wrapper auto-save. They intentionally share persistence semantics, not identical provenance selection.
-- If you split tests, keep `runSession` and wrapper continuity coverage in separate files and share helpers from `test/helpers/` rather than re-inlining temp-dir or mock-wrapper setup.
-
-## Documentation Guidelines
-
-If your change affects one of these areas, update the matching file:
-
-- host behavior parity: [host surfaces](./docs/host-surfaces.md)
-- internals and storage model: `docs/architecture.md`
-- reviewer continuity contract: `docs/session-continuity.md`
-- release-time reviewer checks: `docs/release-checklist.md`
-- future native compatibility: `docs/native-migration.md`
-- integration direction and host boundaries: `docs/integration-strategy.md`, `docs/host-surfaces.md`
-- onboarding and positioning: all five landing pages and their docs hubs
-
-The repository now uses five public landing pages and five docs hubs:
-
-- `README.md` is the default Chinese landing page
-- `README.zh-TW.md` is the Traditional Chinese landing page
-- `README.en.md` is the English landing page
-- `README.ja.md` is the Japanese landing page
-- `README.ru.md` is the Russian landing page
-- `docs/README.md`, `docs/README.zh-TW.md`, `docs/README.en.md`, `docs/README.ja.md`, and `docs/README.ru.md` are the matching docs hubs
-- `docs/architecture.*` and `docs/native-migration.*` currently provide the deepest technical overview in Chinese and English
-- `docs/session-continuity.md` and `docs/release-checklist.md` are English-first maintainer/reviewer docs and should still be updated when reviewer surfaces or command contracts change
-- `docs/integration-strategy.md` and `docs/host-surfaces.md` are currently Chinese-first strategy docs and should be kept aligned with the public README posture
-
-If you change shared meaning in one of those files, update the sibling language version in the same task or explicitly note the follow-up gap in your handoff.
+- Register commands in `src/lib/cli/register-commands.ts` and compose dependencies in `src/lib/runtime/runtime-context.ts`.
+- Keep rollout selection and dispatch in `commands/session.ts`, output formatting in `commands/session-presenters.ts` and shared writes in `domain/session-continuity-persistence.ts`. Preserve the [selection and merge rules](./docs/session-continuity.md#rollout-selection). Keep confidence and warnings in audit output.
+- Test session commands and wrapper auto-save separately. Reuse the fixtures in `test/helpers/`.
 
 ## Reporting Issues
 

@@ -1,41 +1,23 @@
 # Support
 
-## Before opening anything
+## Setup and documentation
 
-- Start with the landing README in your preferred language: [简体中文](./README.md), [繁體中文](./README.zh-TW.md), [English](./README.en.md), or [日本語](./README.ja.md).
-- Use the matching docs hub when you need architecture, integration, host-boundary, or release references.
-- Check whether your question is really a bug, a feature request, or a security report.
+| Language | Quick start | Guides and troubleshooting |
+| --- | --- | --- |
+| 简体中文 | [README.md](./README.md) | [文档导航](./docs/README.md) |
+| 繁體中文 | [README.zh-TW.md](./README.zh-TW.md) | [文件導覽](./docs/README.zh-TW.md) |
+| English | [README.en.md](./README.en.md) | [Documentation](./docs/README.en.md) |
+| 日本語 | [README.ja.md](./README.ja.md) | [ドキュメント](./docs/README.ja.md) |
+| Русский | [README.ru.md](./README.ru.md) | [Документация](./docs/README.ru.md) |
 
-## Where to go
+Check `cam --version` against the [changelog](./CHANGELOG.md). For source paths, tests and contribution guidelines, use the [repository map](./CONTRIBUTING.md#repository-map).
 
-| Need | Best route |
-| :-- | :-- |
-| product overview or setup guidance | one of the localized README entry pages plus the corresponding docs hub |
-| reproducible defect | use the issue chooser at `https://github.com/Boulea7/Codex-Auto-Memory/issues/new/choose` |
-| feature or workflow request | use the issue chooser at `https://github.com/Boulea7/Codex-Auto-Memory/issues/new/choose` |
-| vulnerability or security-sensitive concern | follow [SECURITY.md](./SECURITY.md) |
-| expected community behavior | read [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) |
+## Bugs and feature requests
 
-## Private contact fallback
+Use the [issue chooser](https://github.com/Boulea7/Codex-Auto-Memory/issues/new/choose). English and Chinese are both welcome for issues and documentation updates.
 
-For private support or security-sensitive contact, use:
+For a bug, include the exact commands, expected and observed results, relevant versions and [diagnostic details](./CONTRIBUTING.md#reporting-issues). Link any guidance you followed. For a feature, describe the task and what would improve it.
 
-- `opensource@lnzai.com`
+## Private reports
 
-If GitHub private vulnerability reporting is not available in your view and you need a private route, email that address directly.
-
-Do not post sensitive details in public while requesting that route.
-
-## Issue quality
-
-Good issues usually include:
-
-- what you expected
-- what happened instead
-- exact commands or steps
-- environment details that matter
-- links to the relevant docs you already checked
-
-## Language
-
-English and Chinese are both acceptable in issues and documentation updates. Keep titles and reproduction steps as explicit as possible.
+Follow [SECURITY.md](./SECURITY.md) for vulnerabilities and [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) for conduct concerns. For private support or if GitHub private vulnerability reporting is unavailable, email [opensource@lnzai.com](mailto:opensource@lnzai.com). Keep sensitive details out of public issues.
