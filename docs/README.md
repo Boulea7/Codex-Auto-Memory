@@ -2,52 +2,60 @@
 
 [简体中文](./README.md) · [繁體中文](./README.zh-TW.md) · [English](./README.en.md) · [日本語](./README.ja.md) · [Русский](./README.ru.md)
 
-按你现在要做的事选入口即可。
-
 ## 从这里开始
 
-### 初次了解项目
+1. [安装与试用](../README.md) · `cam --version` 应显示版本号。
+2. `cam init` 会创建缺失的 `codex-auto-memory.json` 和 `.codex-auto-memory.local.json`，将后者加入 `.gitignore`，并在 Git 本地排除列表中添加会话目录。`--force` 会覆盖已有配置。运行 `cam memory` 核对实际存储路径。
+3. `cam memory --print-startup` · 只预览启动上下文中的长期记忆。可在 `Startup memory` 下查看入选的 `Highlights`。预览时在内存中重建已有的 `MEMORY.md` 索引，不写回磁盘。手动修改主题文件时请保留条目格式，改完再预览。
 
-- [项目首页（简体中文）](../README.md)
-- [简体中文 docs hub](./README.md)
-- [架构设计（简体中文）](./architecture.md)
+### 配置提示
 
-### 需要落地或维护
+初始化后，`cam memory` 可能提示 `Ignored session continuity local settings`。共享项目配置里的会话衔接设置不会生效。自动加载和保存会话摘要默认关闭，不影响长期记忆。需要启用时，在 `.codex-auto-memory.local.json` 中将 `sessionContinuityAutoLoad` 或 `sessionContinuityAutoSave` 设为 `true`，再用 `cam session status` 确认。
 
-- [Session continuity（English）](./session-continuity.md)
-- [Release checklist（English）](./release-checklist.md)
-- [Dream reviewer contract（简体中文）](./dream-reviewer-contract.md)
-- [Native migration（简体中文）](./native-migration.md)
+### 检查同步记录并归档示例
 
-### 需要英文入口
+用 `cam memory --recent` 检查最近的同步记录。下面的命令会归档项目内所有匹配的活动条目。省略 `--archive` 会删除它们。搜索找不到活动条目时，仍可能返回归档结果。
 
-- [English landing page](../README.en.md)
-- [English docs hub](./README.en.md)
-- [Architecture in English](./architecture.en.md)
-- [Native migration in English](./native-migration.en.md)
+```bash
+cam forget camdemo --scope project --archive
+```
 
-## 文档索引
+## 其他安装方式
 
-| 文档 | 作用 | 语言可用性 |
-| :-- | :-- | :-- |
-| [architecture](./architecture.md) | 当前实现、运行路径与存储边界 | 中文 / [English](./architecture.en.md) |
-| [integration-strategy](./integration-strategy.md) | 为什么仓库从 wrapper 主路径扩展到 integration-aware 方向 | 中文 |
-| [host-surfaces](./host-surfaces.md) | Codex 与其他宿主的能力边界、默认路径与 manual-only 范围 | 中文 |
-| [session-continuity](./session-continuity.md) | continuity layer 的设计与 reviewer surface | English |
-| [dream-reviewer-contract](./dream-reviewer-contract.md) | dream reviewer lane 与相关 closeout contract | 中文 |
-| [release-checklist](./release-checklist.md) | 发布前的验证与文档同步检查 | English |
-| [native-migration](./native-migration.md) | 什么时候重评 native memory / hooks 主路径 | 中文 / [English](./native-migration.en.md) |
+### GitHub Release tarball
 
-## 社区入口
+从 [GitHub Releases](https://github.com/Boulea7/Codex-Auto-Memory/releases) 选择版本，将所有 `<version>` 换成不含前缀 `v` 的版本号。
 
-- [SUPPORT.md](../SUPPORT.md)
-- [SECURITY.md](../SECURITY.md)
-- [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md)
-- [Issue Chooser](https://github.com/Boulea7/Codex-Auto-Memory/issues/new/choose)
+```bash
+curl -fLO https://github.com/Boulea7/Codex-Auto-Memory/releases/download/v<version>/codex-auto-memory-<version>.tgz
+```
 
-## 语言说明
+下载后，按[首页的其他安装方式](../README.md)安装压缩包或从源码构建。
 
-- 首页提供五种语言入口。
-- docs hub 现在也提供五种语言入口。
-- 详细设计文档暂时不是五语全覆盖，所以每篇文档都在索引表里标明了当前可用语言。
-- 如果你只想先找到阅读顺序，先看上面的“从这里开始”。
+<details>
+<summary>请 Claude Code、OpenCode 或 Codex 代装</summary>
+
+```text
+Install codex-auto-memory with npm install --global codex-auto-memory.
+If unavailable, follow the GitHub Release tarball instructions in the project README.
+Verify with cam --version. Check whether this repository is initialized.
+Run cam init only if needed. Do not overwrite existing configuration or
+change unrelated files. Report the commands you ran and the results.
+```
+
+</details>
+
+## 技术文档
+
+| 任务 | 可用语言 |
+| --- | --- |
+| 从源码目录查找实现、测试和文档 | [English](../CONTRIBUTING.md#repository-map) |
+| 了解启动流程和存储位置 | [中文](./architecture.md) · [English](./architecture.en.md) |
+| 比较各宿主支持的集成方式 | [中文](./host-surfaces.md) |
+| 了解集成设计取舍 | [中文](./integration-strategy.md) |
+| 检查会话摘要的保存和刷新 | [English](./session-continuity.md) |
+| 审查 Dream 输出 | [中文](./dream-reviewer-contract.md) |
+| 评估迁移到 Codex 原生记忆的条件 | [中文](./native-migration.md) · [English](./native-migration.en.md) |
+| 验证发布包 | [English](./release-checklist.md) |
+
+[参与贡献](../CONTRIBUTING.md) · [更新记录](../CHANGELOG.md) · [提交问题](https://github.com/Boulea7/Codex-Auto-Memory/issues/new/choose) · [SUPPORT.md](../SUPPORT.md) · [SECURITY.md](../SECURITY.md) · [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) · [Apache-2.0](../LICENSE)

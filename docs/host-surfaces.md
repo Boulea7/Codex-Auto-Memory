@@ -1,134 +1,39 @@
-# 宿主能力面
+# 宿主支持与写入范围
 
-> 本文回答当前仓库在产品与架构上应如何看待不同宿主。  
-> 它不是多宿主承诺清单，而是当前仓库的 **宿主判断文档**。
+[代码与测试索引](../CONTRIBUTING.md#find-the-implementation-and-tests)
 
-## 一页结论
+`cam recall` 和 `cam mcp serve` 提供同一套只读检索接口（read-only retrieval surface）。Codex 还支持包装器启动、rollout 提取、技能安装和托管指引。其余宿主由使用者手动接入 MCP。
 
-当前仓库的宿主判断应固定为：
+## 先看目标文件
 
-- **Codex 是当前主宿主**
-- Gemini / OpenCode / OpenClaw 是重要参考宿主
-- 当前仓库不直接改写成多宿主统一平台
-- 多宿主统一 memory core 应在独立新仓中设计
+用 `cam mcp print-config --host <host>` 预览配置，用 `cam mcp doctor --host <host>` 检查。一次检查全部宿主可用 `--host all`，此值仅适用于 doctor。
 
-## 为什么当前仓库仍然是 Codex-first
+| `--host` | 配置位置 | 如何固定项目 | 由 CAM 写入宿主配置 |
+| --- | --- | --- | --- |
+| `codex` | 项目下的 `.codex/config.toml` | `cwd` 字段 | 显式安装 |
+| `claude` | 项目下的 `.mcp.json` | `cam mcp serve --cwd <project-root>` | 否 |
+| `gemini` | 项目下的 `.gemini/settings.json` | `cwd` 字段，片段保留 `trust: false` | 否 |
+| `generic` | 客户端自行决定，提供 JSON 命令片段 | 显式 `--cwd`，需手动确认 | 否 |
 
-因为这个仓库的现有实现与用户心智都已经围绕 Codex 形成：
+Claude、Gemini 和通用客户端只提供配置提示及只读诊断。通用客户端没有固定文件可供验证。OpenCode 和 OpenClaw 可供适配设计参考，目前没有专用 `--host` 值。
 
-- `cam run` / `cam exec` / `cam resume`
-- wrapper 注入
-- rollout JSONL 提取
-- `cam memory` / `cam recall` / `cam session` / `cam audit`
-- `cam hooks install` / `cam skills install`
-- `cam mcp install` / `cam mcp print-config` / `cam mcp doctor`
+## Codex 安装选择
 
-其中当前 retrieval 边界也已经更明确：
+| 命令 | 写入范围 |
+| --- | --- |
+| `cam mcp install --host codex` | 项目配置中的 `codex_auto_memory` 服务项，尽量保留可安全合并的自定义字段 |
+| `cam mcp apply-guidance --host codex` | 仅管理仓库根目录 `AGENTS.md` 中带标记的区块 |
+| `cam integrations install --host codex --json` | 项目 MCP 配置、本地桥接脚本和技能，保留 `AGENTS.md` 原样 |
+| `cam integrations apply --host codex --json` | 安装上述三项并管理 `AGENTS.md`。预检发现标记不安全时跳过整套写入 |
+| `cam integrations doctor --host codex` | 只读检查整套配置、检索路径、技能和指引区块 |
 
-- `cam recall` 是当前 CLI 侧的 read-only retrieval surface
-- `cam mcp serve` 是同一套 contract 的 MCP retrieval surface
-- `cam mcp install` 是显式、可选、project-scoped 的宿主接线安装面
-- `generic` host 仍然保持 manual-only，只通过 `cam mcp print-config --host generic` 暴露手动接线片段
-- `cam integrations install` / `apply` / `doctor` 把 Codex-only stack 明确拆成安装、一次性 apply 与只读检查三个公开入口
-- `cam memory` 仍是 inspect / audit surface
-- `cam session` 仍是 temporary continuity surface
+请保存安装或应用时的 JSON 输出。若中途失败，检查 `rollbackReport`、`rollbackSucceeded` 和各步骤的 `effectiveAction`。若当时未加 `--json`，请保留报错信息。两种情况下都要运行 `cam integrations doctor --host codex` 核实磁盘现状。用户级配置可能已存在，仍需单独确认项目级配置和项目路径。
 
-这些都是 Codex-first 的产品面，而不是通用宿主抽象。
+## 如何读诊断
 
-## 当前仓库如何看待其他宿主
+- `recommendedRoute` 表示首选路径。`currentlyOperationalRoute` 和 `routeEvidence` 给出当前环境的判断依据。分别查看 `preferredRouteBlockers` 与 `currentOperationalBlockers`，确认是首选路径受阻还是回退路径本身也不可用。
+- `routeKind`、`shellDependencyLevel` 和 `hostMutationRequired` 说明执行方式和前置条件。脚本存在不保证当前 shell 可以运行它，doctor 也不能证明宿主已成功调用工具。
+- `preferredSkillSurface`、`recommendedSkillInstallCommand`、`installedSkillSurfaces` 和 `readySkillSurfaces` 描述技能的安装建议与状态。技能向代理提供操作指引。
+- `applyReadiness` 表示能否安全应用托管指引。`retrievalSidecar` 提示索引问题，按建议的最小 scope 和 state 修复。
 
-### Gemini CLI
-
-价值：
-
-- hooks、extensions、MCP、sub-agents 能力都很强
-- 官方公开 surface 已不只是 MCP config file，还包括 `settings.json`、`GEMINI.md`、memory、skills 与 extensions
-- 适合作为未来独立 memory runtime 的优先宿主之一
-
-在当前仓库里的角色：
-
-- **重要参考宿主**
-- 帮助当前仓库设计未来 skill / hook / MCP surfaces
-- 但不把当前仓库直接改写成 Gemini 主仓
-
-当前真实可行的接入面：
-
-- `cam mcp print-config --host gemini`
-- `cam mcp doctor --host gemini`
-- 用户手动维护 `.gemini/settings.json`
-
-当前明确不做：
-
-- `cam mcp install --host gemini`
-- `cam integrations install/apply --host gemini`
-- 自动写 Gemini hooks / skills / extensions / memory 配置
-
-### OpenCode
-
-价值：
-
-- plugin、MCP、AGENTS、agents、client/server 架构都很强
-
-在当前仓库里的角色：
-
-- **重要参考宿主**
-- 适合作为未来独立新仓的 adapter 目标
-- 当前仓库只吸收其设计启发，不直接承担其适配工作
-
-### OpenClaw
-
-价值：
-
-- 本身就是 plugin/gateway/platform
-- 还支持多种 bundle compatibility
-
-在当前仓库里的角色：
-
-- **平台参考**
-- 不是普通 coding CLI 宿主
-- 如果未来支持，应按 native plugin 或 bundle 轨道处理，而不是把当前 CLI companion 平移过去
-
-## 当前仓库要吸收什么，不吸收什么
-
-应该吸收：
-
-- Gemini 的 extension + hooks + MCP 思路
-- OpenCode 的 plugin + MCP + AGENTS 能力面
-- OpenClaw 的“统一 memory core，不统一格式”思路
-- 针对宿主差异提供清晰分层的接入面：`cam mcp install --host codex` 负责显式写入 project-scoped Codex host config，并在安全前提下保留 `codex_auto_memory` entry 上的非 canonical 自定义字段；`gemini` 与 `generic` 继续保持 host-mutation manual-only，但仍通过 `cam mcp print-config` / `cam mcp doctor` 暴露只打印 / 只检查的 read-only wiring guidance，而不是完全隐藏 inspect surface；其中 `print-config` / `doctor` 现在还会显式暴露官方 Codex hooks 的实验性 guidance，继续把“公开可见”和“可作为默认主路径”区分开；`doctor` 也会把 alternate global wiring 与推荐的 project-scoped 路径分开表达，并区分 hook helper 是否只是 installed 还是在当前 shell 中真正 operational；`cam mcp apply-guidance --host codex` 负责 additive 管理 repo 级 `AGENTS.md` guidance block，`cam integrations install --host codex` 负责编排不改写 `AGENTS.md` 的 stack install，`cam integrations apply --host codex` 负责显式收口整套 Codex stack apply，`cam integrations doctor --host codex` 负责只读汇总整套 stack readiness；install/apply 完成后仍需要回到 doctor 判断当前环境里究竟是 MCP、local bridge 还是 resolved CLI 在实际生效；其中 skills 默认仍安装到 runtime target，但 `cam skills install --surface runtime|official-user|official-project` 与 `cam integrations install/apply --skill-surface ...` 已为官方 `.agents/skills` 路径准备显式 opt-in 兼容面；shell fallback 仍由 `cam hooks install` 提供；这条 hooks 线是本仓自带的 local bridge，不是官方 Codex hook surface
-- `cam mcp doctor --host codex` 与 `cam integrations doctor --host codex` 现在还会把“偏好 route”和“当前可运行 route”分开表达：`recommendedRoute` 继续表示首选的 MCP-first 路径；`currentlyOperationalRoute`、`routeKind`、`routeEvidence`、`shellDependencyLevel`、`hostMutationRequired`、`preferredRouteBlockers`、`currentOperationalBlockers` 则表达当前环境里哪条 route 真正可跑、首选 route 为什么没跑起来、以及当前 fallback 自己是否还有 blocker。skills 继续被视为 guidance surface，而不是 executable fallback route
-- `cam integrations doctor --host codex` 还会显式暴露 skill-surface steering：`preferredSkillSurface`、`recommendedSkillInstallCommand`、`installedSkillSurfaces`、`readySkillSurfaces`。这些字段表达的是“当前建议把 guidance 安装到哪里”，而不是技能已经成为 executable fallback route。
-- release-facing `--help` 文案也视为宿主能力面的稳定公开接口，必须和上述 install / apply / doctor / manual-only 边界保持一致
-- 对非 Codex 宿主，当前仓库只承接 manual-only / snippet-first 接入，不把更强的 host-native surface 误写成本仓已经自动接管的能力
-
-不应该吸收：
-
-- 直接把当前仓库定义成五宿主统一主仓
-- 围绕统一 plugin format 做主抽象
-- 为了兼容更多宿主而稀释当前 Codex 场景的产品完成度
-
-## 当前仓库的正式边界
-
-当前仓库对外应保持以下表述：
-
-- `codex-auto-memory` 是 **Codex-first Hybrid memory system**
-- 它当前服务于 Codex
-- 它会正式吸收 hooks、skills、MCP-aware integration 方向
-- 它不会在当前阶段直接承担多宿主统一平台职责
-- Gemini 当前属于“公开能力值得研究，但本仓只支持 manual-only wiring guidance”的范围
-
-## 与独立新仓的接口边界
-
-未来如果新仓承担统一 memory core，这个仓库最适合作为：
-
-- `Codex adapter reference implementation`
-- `Markdown-first product surface reference`
-- `durable memory + continuity + reviewer contract` 的现实样例
-
-这意味着当前仓库在设计上要尽量保留：
-
-- 清晰的 memory semantics
-- 明确的 audit surface
-- 可抽离的 extractor / store / injector seam
-
-但不需要提前重写成大平台结构。
+修改宿主支持时，同步检查 `src/lib/integration/mcp-hosts.ts`、`register-commands.ts`、编译后及安装后的 `--help`。另见[集成策略](./integration-strategy.md)和[发布检查](./release-checklist.md)（英文）。

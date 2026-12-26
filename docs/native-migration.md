@@ -1,133 +1,39 @@
-# Native Migration 策略
+# 原生迁移条件
 
-[简体中文](./native-migration.md) | [English](./native-migration.en.md)
+[English](./native-migration.en.md) | [架构设计](./architecture.md) | [代码与测试索引](../CONTRIBUTING.md#find-the-implementation-and-tests)
 
-> 本文现在只回答一个问题：**什么时候才值得把 Codex native memory / hooks 从 readiness signal 提升为主路径？**  
-> 它不再承担当前仓库的整体集成方向说明。整体方向请看 [集成演进策略](./integration-strategy.md)。
+本仓库采用 companion-first 策略，默认保留包装器和 rollout JSONL。下列条件用于判断能否切换默认实现。具体功能是否可用取决于本机安装的 Codex 版本。
 
-## 一页结论
+## 包装器兼容性
 
-当前最重要的判断只有三条：
+`cam run`、`cam exec` 和 `cam resume` 通过 `src/lib/runtime/wrapper-injector.ts` 传入 `-c base_instructions=…`。Codex CLI 0.179.0 会在请求模型前拒绝这个参数。0.180.0 的[顶层字段列表](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/utils/cli/src/legacy_fields.rs#L8-L33)也不含此键，[参数校验](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/utils/cli/src/config_override.rs#L108-L122)会拒绝未知字段。
 
-- native Codex memory / hooks 还不能作为 trusted primary path
-- 当前仓库的主实现仍然是 companion-first
-- 但这不等于 hook / skill / MCP 方向被排除；它们可以在保持 Markdown-first 的前提下进入主线
+遇到 `unknown configuration field` 错误时，可继续用 `cam remember`、`cam recall` 和 `cam memory --print-startup`，或通过已配置的只读 MCP 按需检索。预览和 `--help` 成功都不能证明模型收到了记忆。
 
-## 当前现实
+## 区分原生功能与 CAM 设置
 
-Codex 的官方公开资料已经能确认一些对本项目有价值的基础能力：
+- Codex 的 [`features.memories`](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/features/src/lib.rs#L1742-L1748) 控制原生记忆。[`memories.generate_memories` 和 `memories.use_memories`](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/config/src/types.rs#L339-L355) 分别控制原生记忆的生成与使用。CAM 的 `autoMemoryEnabled` 控制包装器退出后的长期记忆同步，不会关闭启动编译。会话摘要另有[加载和保存开关](./session-continuity.md)（英文）。
+- Codex 的原生钩子开关是 [`features.hooks`](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/features/src/lib.rs#L1833-L1839)，[`codex_hooks` 是旧别名](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/features/src/legacy.rs#L48-L51)。`cam hooks install` 只安装本地辅助脚本，不注册原生钩子。
 
-- `AGENTS.md`
-- project-level `.codex/config.toml`
-- multi-agent workflows
-- sessions / resume / fork
-- MCP server configuration
-- skills / rules 等宿主能力面
+## 收集证据
 
-本地运行时与 `cam doctor --json` 还能看到一些 readiness signal：
+1. 记录 Codex 版本，对照 `codex features list` 和 `cam doctor --json`。旧版 CAM 可能只识别 `codex_hooks`，诊断缺项不代表宿主禁用了钩子。`readiness.appServer` 单独报告 `tui` 或 `tui_app_server`，未检出时可为 null。
+2. 对照下方官方资料，记录核验日期、成熟度、事件触发时机、配置范围和支持版本间的差异。
+3. 用可复现的样例覆盖启动、恢复、分叉、压缩和退出，检查各阶段保留的证据，包括功能缺失和写入失败的情形。用合成数据核对实际请求中的记忆内容。
 
-- rollout JSONL
-- `memories`
-- `codex_hooks`
-- 来自 `codex features list` 的当前 app-server signal（本机输出里可能叫 `tui`，也可能仍叫 `tui_app_server`）
+## 切换默认实现的验收条件
 
-需要注意的是，本机 feature truth 与官方公开 contract 不一定同名：
+- 依赖的行为有公开文档，跨版本稳定，可在 CI 或本地自动化中稳定复现。
+- 保留可编辑的 Markdown 主题、紧凑的 `MEMORY.md` 索引、项目与工作树隔离、更正、归档、检索和审计历史。
+- 会话恢复仍有独立行数预算、实际渲染的来源路径、省略记录和失败恢复规则。压缩后复验[会话恢复约定](./session-continuity.md)（英文）。
+- 在 `src/lib/runtime/contracts.ts` 的 `SessionSource`、`MemoryExtractorAdapter` 和 `RuntimeInjector` 接口处对比候选实现与包装器现有行为。通过 `src/lib/domain/memory-store.ts` 中的 `MemoryStore` 类核验落盘结果。
 
-- 官方 app-server 文档描述的是“默认 stable API surface + 显式 experimental subfeatures”
-- 而本机 `codex features list` 当前可能把 `tui_app_server` 显示成 `removed`
-- 因此 app-server 仍应继续被视为 host/UI signal，而不是当前仓库的 stable primary foundation
+本地脚本、技能和检索 MCP 可在保持这些数据边界的前提下独立演进。
 
-但这些还不足以支撑“现在就把 current companion path 废掉”。
-
-## 本文不再回答什么
-
-以下内容不再由本文负责：
-
-- 当前仓库如何演进成 `Codex-first Hybrid`
-- 为什么 hook / skill / MCP 已经进入正式方向
-- 当前仓库如何同时服务显式 CLI 用户与更自动化的代理用户
-
-这些由 [集成演进策略](./integration-strategy.md) 统一解释。
-
-## 为什么当前不能直接切到 native
-
-| 问题 | 当前回答 |
-| :-- | :-- |
-| native memories 已稳定公开吗 | 还没有 |
-| 本地 native hooks signal 已足够支撑当前的 session lifecycle 吗 | 还没有 |
-| 能在 CI 中可靠验证 native behavior 吗 | 还不够 |
-| 能保证与当前 Markdown contract 等价吗 | 还不能 |
-| 能替代当前 wrapper + rollout + audit 语义吗 | 还不能 |
-
-因此当前默认结论仍然是：
-
-- current implementation remains companion-first
-- native path stays behind a strict re-evaluation gate
-
-## 即使官方 surface 变化，也必须保持稳定的东西
-
-无论未来底层是否切到 native，用户心智模型尽量不要变：
-
-- Markdown-first memory
-- `MEMORY.md` 作为紧凑入口
-- topic files 作为细节层
-- project / project-local scope 边界
-- session continuity 与 durable memory 分离
-- inspect / audit / explicit correction 的基本使用方式
-- sidecar index 不能取代 canonical Markdown store
-
-## 当前必须保留的 compatibility seam
-
-为了保证未来可以重评 native path，当前实现必须继续显式保留：
-
-- `SessionSource`
-- `MemoryExtractor`
-- `MemoryStore`
-- `RuntimeInjector`
-
-只要这些边界仍然真实存在，未来若需要重评接入方式，就可以替换 integration layer，而不是推翻产品模型。
-
-## 当前运行规则
-
-在 native path 未通过重评前，当前仓库继续遵循：
-
-- 继续使用 rollout JSONL
-- 继续使用 wrapper startup injection
-- 继续把 Markdown 作为主存储表面
-- 继续把 session continuity 当作独立 companion layer
-- 继续让 temporary continuity startup contract 显式暴露 rendered provenance、section trimming 与 future compaction seam
-- 允许 hook / skill / MCP 以并行入口进入主线
-- 不允许任何新入口绕开 canonical Markdown contract
-
-## 什么时候值得重评 native path
-
-只有当以下条件同时成立时，才值得重新评估 integration choice：
-
-- 官方公开文档足够明确
-- 多个版本之间行为稳定
-- 可以通过 CI 或可重复本地自动化验证
-- 能保持当前核心用户契约
-- 不会把 Markdown-first 和 companion auditability 直接丢掉
-- 能与现有 `cam memory` / `cam session` reviewer surfaces 等价或更好
-
-## 决策规则
-
-不要因为“看到了某个 native flag”就重写路线图。
-
-重评 native path 也不意味着：
-
-- 当前仓库要改成 DB-first
-- 当前仓库要放弃 CLI / wrapper 主入口
-- 当前仓库要停止推进 hook / skill / MCP-aware integration
-
-native migration 与 integration expansion 是两条不同问题，必须分开判断。
-
-## 官方参考
+## 复核时查阅的官方资料
 
 - Codex CLI overview: <https://developers.openai.com/codex/cli>
 - Codex feature maturity: <https://developers.openai.com/codex/feature-maturity>
 - Codex changelog: <https://developers.openai.com/codex/changelog>
 - Codex config basics: <https://developers.openai.com/codex/config-basic>
 - Codex config reference: <https://developers.openai.com/codex/config-reference>
-
-<!-- Last verified: 2026-03 against developers.openai.com/codex/* official pages. -->

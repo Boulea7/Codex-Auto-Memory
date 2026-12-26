@@ -1,149 +1,39 @@
-# Native Migration Strategy
+# Native migration criteria
 
-[简体中文](./native-migration.md) | [English](./native-migration.en.md)
+[简体中文](./native-migration.md) | [Architecture](./architecture.en.md) | [Code and tests](../CONTRIBUTING.md#find-the-implementation-and-tests)
 
-> This document now has a narrower job: it records how `codex-auto-memory` evaluates native Codex memory and hook signals without treating them as the only future direction. The repository is still Codex-first, but its broader product evolution now also includes non-native hook, skill, and MCP-aware integration paths.
+For this repository, native Codex memory and hooks are still not ready to replace the wrapper until the checks below pass. This is a project acceptance decision. Feature availability depends on the installed Codex build.
 
-## One-page conclusion
+## Wrapper compatibility
 
-Three conclusions matter most right now:
+`cam run`, `cam exec` and `cam resume` pass `-c base_instructions=…` through `src/lib/runtime/wrapper-injector.ts`. Codex CLI 0.179.0 rejects this argument before sending a model request. In 0.180.0, the [top-level field list](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/utils/cli/src/legacy_fields.rs#L8-L33) also omits this key and the [override validator](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/utils/cli/src/config_override.rs#L108-L122) rejects unknown fields.
 
-- native Codex memory and hooks are still not ready to become the trusted primary path
-- the current wrapper-driven implementation remains the strongest end-user path today
-- native readiness is only one branch of the roadmap now, not the entire roadmap
+If you see `unknown configuration field`, you can still use `cam remember`, `cam recall` and `cam memory --print-startup`, or query a configured read-only MCP server. A successful preview or `--help` check does not establish that the model received any memory.
 
-## What changed in positioning
+## Native features and CAM settings
 
-Historically, this document mainly justified why the repository stayed companion-first.
+- Codex controls native memory with [`features.memories`](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/features/src/lib.rs#L1742-L1748). [`memories.generate_memories` and `memories.use_memories`](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/config/src/types.rs#L339-L355) govern native generation and use. CAM's `autoMemoryEnabled` controls post-session durable sync. Startup compilation remains active. Session summaries have [separate load and save settings](./session-continuity.md).
+- Codex uses [`features.hooks`](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/features/src/lib.rs#L1833-L1839) for native hooks. [`codex_hooks` is a legacy alias](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/features/src/legacy.rs#L48-L51). `cam hooks install` installs local helpers without registering native hooks.
 
-That remains true operationally, but the repository direction is now wider:
+## Gather evidence
 
-- keep the current Codex wrapper path stable
-- continue evaluating native Codex capabilities conservatively
-- separately prepare hook, skill, and MCP-friendly integration surfaces that preserve the same Markdown-first contract
+1. Record the Codex version and compare `codex features list` with `cam doctor --json`. Some CAM builds recognize only `codex_hooks`, so a missing signal does not mean hooks are disabled. The separate `readiness.appServer` field reports `tui` or `tui_app_server` when available and may be null.
+2. Compare the observed behavior with the official references below. Record the date, documented maturity, event timing, configuration scope and any differences across supported versions.
+3. Exercise startup, resume, fork, compaction and exit with reproducible fixtures. Verify what evidence survives each event, including missing features and failed writes. Verify delivery in an actual request with synthetic data.
 
-This means “do not switch to native yet” is still correct, but it no longer implies “do not expand the integration surface in other ways.”
+## Conditions for switching defaults
 
-## Current reality
+- The required behavior is documented, stable across releases and reproducible in CI or deterministic local tests.
+- The replacement preserves editable Markdown topics, a compact `MEMORY.md` index, project and worktree isolation, correction, archive, retrieval and audit history.
+- Temporary continuity retains its own line budget, rendered source paths, omissions and recovery rules. Verify the [session contract](./session-continuity.md) after compaction.
+- Compare the candidate with the rollout JSONL and wrapper implementation at the `SessionSource`, `MemoryExtractorAdapter` and `RuntimeInjector` interfaces in `src/lib/runtime/contracts.ts`. Check the resulting files through the `MemoryStore` class in `src/lib/domain/memory-store.ts`.
 
-Official Codex public materials already confirm some useful building blocks:
+Local helpers, skills and retrieval MCP can evolve independently as long as they preserve these data boundaries.
 
-- `AGENTS.md`
-- project-level `.codex/config.toml`
-- multi-agent workflows
-- resume and fork flows
-- MCP server configuration
-
-Local runtime behavior and `cam doctor --json` also expose readiness signals:
-
-- rollout JSONL
-- `memories`
-- `codex_hooks`
-- the current app-server signal from `codex features list` (which may appear as `tui` or `tui_app_server`, depending on the local build)
-
-That local feature truth should still be described conservatively:
-
-- the official app-server docs describe a stable default API surface plus explicit experimental subfeatures
-- the local `codex features list` output may still show `tui_app_server` as `removed`
-- so app-server should remain a host/UI readiness signal here, not a stable primary foundation for this repository
-
-But those signals are still not enough to retire the current wrapper path or claim a stable native memory contract.
-
-## Keep public facts separate from local observations
-
-### Publicly supportable facts
-
-From official public materials, it is safe to say:
-
-- Codex CLI is publicly documented
-- feature maturity docs still place some capabilities in experimental or under-development categories
-- the current public surface does not yet define a full, stable memory contract that can replace the current companion implementation
-
-### Local observation is only a readiness signal
-
-Source inspection or local runtime behavior may reveal:
-
-- directory layouts
-- feature flags
-- config shapes
-
-Those can inform integration strategy, but they should not be promoted into public guarantees.
-
-## Why the project does not switch to a native-first path today
-
-| Question | Current answer |
-| :-- | :-- |
-| Are native memories publicly stable? | Not yet |
-| Are native hooks rich enough to replace the current end-to-end flow? | Not yet |
-| Can native behavior be validated reliably in CI? | Not yet |
-| Can it preserve the current Markdown contract cleanly? | Not yet |
-
-That is why the default operating rule remains:
-
-- keep the current wrapper-first implementation as the primary path
-- treat native memory and hooks as re-evaluation targets, not active foundations
-
-## What must stay stable if native Codex surfaces improve later
-
-Even if the plumbing changes, the user mental model should stay as stable as possible:
-
-- Markdown-first memory
-- `MEMORY.md` as the compact entrypoint
-- topic files as the detail layer
-- project and project-local scope boundaries
-- strict separation between session continuity and durable memory
-- inspect, audit, correction, and reviewer-visible memory lifecycle
-
-If a future native path cannot preserve those behaviors, it should not replace the current contract.
-
-## Required compatibility seam
-
-To make later migration possible, the current implementation should keep these boundaries explicit:
-
-- `SessionSource`
-- `MemoryExtractor`
-- `MemoryStore`
-- `RuntimeInjector`
-
-Those seams now support two kinds of future work:
-
-1. native Codex re-evaluation
-2. integration-aware expansion through hooks, skills, and MCP-friendly surfaces
-
-## Current operating rule
-
-- keep rollout JSONL as the primary session source
-- keep wrapper-based startup injection
-- keep Markdown as the primary memory surface
-- keep session continuity as a separate companion layer
-- keep the temporary continuity startup contract explicit about rendered provenance, section trimming, and the future compaction seam
-- keep native migration conservative
-- allow non-native integration expansion as long as it preserves the same Markdown contract
-
-## Decision rule
-
-Do not rewrite the roadmap simply because a native flag exists.
-
-Native re-evaluation becomes reasonable only when all of the following are true:
-
-- official public documentation is sufficiently explicit
-- behavior is stable across releases
-- the behavior can be validated in CI or deterministic local automation
-- the native path preserves the current user contract
-- Markdown-first auditability is not lost
-
-Separately, non-native integration work such as hook, skill, or MCP-based access may proceed earlier if:
-
-- it does not require native Codex guarantees
-- it preserves the current durable-memory and continuity boundaries
-- it remains auditable and reviewer-friendly
-
-## Official references
+## Official references for reassessment
 
 - Codex CLI overview: <https://developers.openai.com/codex/cli>
 - Codex feature maturity: <https://developers.openai.com/codex/feature-maturity>
 - Codex changelog: <https://developers.openai.com/codex/changelog>
 - Codex config basics: <https://developers.openai.com/codex/config-basic>
 - Codex config reference: <https://developers.openai.com/codex/config-reference>
-
-<!-- Last verified: 2026-03 against developers.openai.com/codex/* official pages. -->
