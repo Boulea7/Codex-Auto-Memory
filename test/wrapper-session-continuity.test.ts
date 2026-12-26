@@ -55,12 +55,12 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  vi.unstubAllEnvs();
   if (originalSessionsDir === undefined) {
     delete process.env.CAM_CODEX_SESSIONS_DIR;
   } else {
     process.env.CAM_CODEX_SESSIONS_DIR = originalSessionsDir;
   }
+  vi.unstubAllEnvs();
   await cleanupTempDirs(tempDirs);
 });
 
