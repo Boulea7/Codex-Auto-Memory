@@ -35,3 +35,22 @@ export function trimText(input: string, maxLength: number): string {
   return `${input.slice(0, Math.max(0, maxLength - 3))}...`;
 }
 
+export function appendManagedBlock(
+  contents: string,
+  managedBlock: string,
+  lineEnding: "\n" | "\r\n" | "\r"
+): string {
+  if (contents.length === 0) {
+    return `${managedBlock}${lineEnding}`;
+  }
+
+  if (contents.endsWith(`${lineEnding}${lineEnding}`)) {
+    return `${contents}${managedBlock}${lineEnding}`;
+  }
+
+  if (contents.endsWith(lineEnding)) {
+    return `${contents}${lineEnding}${managedBlock}${lineEnding}`;
+  }
+
+  return `${contents}${lineEnding}${lineEnding}${managedBlock}${lineEnding}`;
+}

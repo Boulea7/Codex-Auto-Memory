@@ -12,7 +12,6 @@ import {
 } from "../domain/memory-store.js";
 import {
   buildInstructionReviewLane,
-  getDreamCandidateProposalArtifactPath,
   getLatestDreamProposalCandidate,
   listDreamCandidates
 } from "../domain/dream-candidates.js";

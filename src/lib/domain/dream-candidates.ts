@@ -176,18 +176,6 @@ function createCandidateRecord(
   };
 }
 
-function isAdoptedSubagentCandidate(entry: DreamCandidateRecord): boolean {
-  return entry.originKind === "subagent" && entry.adoption !== undefined;
-}
-
-function isCandidatePromotionEligible(entry: DreamCandidateRecord): boolean {
-  if (entry.status === "rejected" || entry.status === "stale" || entry.status === "promoted") {
-    return false;
-  }
-
-  return entry.originKind !== "subagent" || isAdoptedSubagentCandidate(entry);
-}
-
 function mergeCandidateRecord(
   current: DreamCandidateRecord,
   observed: DreamCandidateRecord
@@ -549,6 +537,39 @@ export async function getDreamCandidate(
   };
 }
 
+async function persistCandidateChange(
+  paths: DreamCandidatePaths,
+  registry: DreamCandidateRegistry,
+  nextEntry: DreamCandidateRecord,
+  recordedAt: string,
+  createAuditEntry: () => DreamCandidateAuditEntry,
+  auditFailureStage: "candidate-audit-write" | "adoption-write" = "candidate-audit-write"
+): Promise<void> {
+  const nextRegistry: DreamCandidateRegistry = {
+    version: registry.version,
+    updatedAt: recordedAt,
+    entries: registry.entries.map((entry) =>
+      entry.candidateId === nextEntry.candidateId ? nextEntry : entry
+    )
+  };
+  await writeCandidateRegistryOrRecovery(paths, nextRegistry, {
+    recordedAt,
+    candidateId: nextEntry.candidateId
+  });
+  try {
+    await appendCandidateAuditEntry(paths, createAuditEntry());
+  } catch (error) {
+    await writeCandidateRecoveryRecord(paths, {
+      recordedAt,
+      candidateId: nextEntry.candidateId,
+      failedStage: auditFailureStage,
+      failureMessage: error instanceof Error ? error.message : String(error),
+      registryPath: paths.registryFile
+    });
+    throw error;
+  }
+}
+
 export async function reviewDreamCandidate(
   options: ReviewDreamCandidateOptions
 ): Promise<{ entry: DreamCandidateRecord; registryPath: string; auditPath: string; recoveryPath: string }> {
@@ -600,41 +621,17 @@ export async function reviewDreamCandidate(
       ...(options.note ? { note: options.note } : {})
     }
   };
-  const nextRegistry: DreamCandidateRegistry = {
-    version: registry.version,
-    updatedAt: decisionAt,
-    entries: registry.entries.map((entry) =>
-      entry.candidateId === nextEntry.candidateId ? nextEntry : entry
+  await persistCandidateChange(paths, registry, nextEntry, decisionAt, () =>
+    buildAuditEntry(
+      options.decision === "approved"
+        ? "review-approved"
+        : options.decision === "rejected"
+          ? "review-rejected"
+          : "review-deferred",
+      nextEntry,
+      options.note
     )
-  };
-
-  await writeCandidateRegistryOrRecovery(paths, nextRegistry, {
-    recordedAt: decisionAt,
-    candidateId: nextEntry.candidateId
-  });
-  try {
-    await appendCandidateAuditEntry(
-      paths,
-      buildAuditEntry(
-        options.decision === "approved"
-          ? "review-approved"
-          : options.decision === "rejected"
-            ? "review-rejected"
-            : "review-deferred",
-        nextEntry,
-        options.note
-      )
-    );
-  } catch (error) {
-    await writeCandidateRecoveryRecord(paths, {
-      recordedAt: decisionAt,
-      candidateId: nextEntry.candidateId,
-      failedStage: "candidate-audit-write",
-      failureMessage: error instanceof Error ? error.message : String(error),
-      registryPath: paths.registryFile
-    });
-    throw error;
-  }
+  );
 
   return {
     entry: nextEntry,
@@ -675,30 +672,14 @@ export async function adoptDreamCandidate(
       eligibleReason: "Adopted into the primary review lane; explicit review is still required."
     }
   };
-  const nextRegistry: DreamCandidateRegistry = {
-    version: registry.version,
-    updatedAt: adoptedAt,
-    entries: registry.entries.map((entry) =>
-      entry.candidateId === nextEntry.candidateId ? nextEntry : entry
-    )
-  };
-
-  await writeCandidateRegistryOrRecovery(paths, nextRegistry, {
-    recordedAt: adoptedAt,
-    candidateId: nextEntry.candidateId
-  });
-  try {
-    await appendCandidateAuditEntry(paths, buildAuditEntry("adopted", nextEntry, note));
-  } catch (error) {
-    await writeCandidateRecoveryRecord(paths, {
-      recordedAt: adoptedAt,
-      candidateId: nextEntry.candidateId,
-      failedStage: "adoption-write",
-      failureMessage: error instanceof Error ? error.message : String(error),
-      registryPath: paths.registryFile
-    });
-    throw error;
-  }
+  await persistCandidateChange(
+    paths,
+    registry,
+    nextEntry,
+    adoptedAt,
+    () => buildAuditEntry("adopted", nextEntry, note),
+    "adoption-write"
+  );
 
   return {
     entry: nextEntry,
@@ -749,42 +730,19 @@ export async function markDreamCandidatePromoted(
       ...(options.patchDigest ? { patchDigest: options.patchDigest } : {})
     }
   };
-  const nextRegistry: DreamCandidateRegistry = {
-    version: registry.version,
-    updatedAt: promotedAt,
-    entries: registry.entries.map((entry) =>
-      entry.candidateId === nextEntry.candidateId ? nextEntry : entry
+  await persistCandidateChange(paths, registry, nextEntry, promotedAt, () =>
+    buildAuditEntry(
+      options.outcome === "applied"
+        ? "promotion-applied"
+        : options.outcome === "noop"
+          ? "promotion-noop"
+          : "promotion-proposal-only",
+      nextEntry,
+      undefined,
+      options.resultRef,
+      options.resultAuditPath
     )
-  };
-  await writeCandidateRegistryOrRecovery(paths, nextRegistry, {
-    recordedAt: promotedAt,
-    candidateId: nextEntry.candidateId
-  });
-  try {
-    await appendCandidateAuditEntry(
-      paths,
-      buildAuditEntry(
-        options.outcome === "applied"
-          ? "promotion-applied"
-          : options.outcome === "noop"
-            ? "promotion-noop"
-            : "promotion-proposal-only",
-        nextEntry,
-        undefined,
-        options.resultRef,
-        options.resultAuditPath
-      )
-    );
-  } catch (error) {
-    await writeCandidateRecoveryRecord(paths, {
-      recordedAt: promotedAt,
-      candidateId: nextEntry.candidateId,
-      failedStage: "candidate-audit-write",
-      failureMessage: error instanceof Error ? error.message : String(error),
-      registryPath: paths.registryFile
-    });
-    throw error;
-  }
+  );
 
   return nextEntry;
 }
@@ -815,29 +773,9 @@ export async function markDreamCandidatePrepared(
       ...(options.applyReadinessStatus ? { applyReadinessStatus: options.applyReadinessStatus } : {})
     }
   };
-  const nextRegistry: DreamCandidateRegistry = {
-    version: registry.version,
-    updatedAt: preparedAt,
-    entries: registry.entries.map((entry) =>
-      entry.candidateId === nextEntry.candidateId ? nextEntry : entry
-    )
-  };
-  await writeCandidateRegistryOrRecovery(paths, nextRegistry, {
-    recordedAt: preparedAt,
-    candidateId: nextEntry.candidateId
-  });
-  try {
-    await appendCandidateAuditEntry(paths, buildAuditEntry("promotion-prepared", nextEntry));
-  } catch (error) {
-    await writeCandidateRecoveryRecord(paths, {
-      recordedAt: preparedAt,
-      candidateId: nextEntry.candidateId,
-      failedStage: "candidate-audit-write",
-      failureMessage: error instanceof Error ? error.message : String(error),
-      registryPath: paths.registryFile
-    });
-    throw error;
-  }
+  await persistCandidateChange(paths, registry, nextEntry, preparedAt, () =>
+    buildAuditEntry("promotion-prepared", nextEntry)
+  );
 
   return nextEntry;
 }
@@ -864,29 +802,9 @@ export async function markDreamCandidateApplyPrepared(
       applyReadinessStatus: options.applyReadinessStatus
     }
   };
-  const nextRegistry: DreamCandidateRegistry = {
-    version: registry.version,
-    updatedAt: applyPreparedAt,
-    entries: registry.entries.map((entry) =>
-      entry.candidateId === nextEntry.candidateId ? nextEntry : entry
-    )
-  };
-  await writeCandidateRegistryOrRecovery(paths, nextRegistry, {
-    recordedAt: applyPreparedAt,
-    candidateId: nextEntry.candidateId
-  });
-  try {
-    await appendCandidateAuditEntry(paths, buildAuditEntry("apply-prepared", nextEntry));
-  } catch (error) {
-    await writeCandidateRecoveryRecord(paths, {
-      recordedAt: applyPreparedAt,
-      candidateId: nextEntry.candidateId,
-      failedStage: "candidate-audit-write",
-      failureMessage: error instanceof Error ? error.message : String(error),
-      registryPath: paths.registryFile
-    });
-    throw error;
-  }
+  await persistCandidateChange(paths, registry, nextEntry, applyPreparedAt, () =>
+    buildAuditEntry("apply-prepared", nextEntry)
+  );
 
   return nextEntry;
 }
@@ -915,29 +833,9 @@ export async function markDreamCandidateManualApplied(
       applyReadinessStatus: options.applyReadinessStatus
     }
   };
-  const nextRegistry: DreamCandidateRegistry = {
-    version: registry.version,
-    updatedAt: verifiedAppliedAt,
-    entries: registry.entries.map((entry) =>
-      entry.candidateId === nextEntry.candidateId ? nextEntry : entry
-    )
-  };
-  await writeCandidateRegistryOrRecovery(paths, nextRegistry, {
-    recordedAt: verifiedAppliedAt,
-    candidateId: nextEntry.candidateId
-  });
-  try {
-    await appendCandidateAuditEntry(paths, buildAuditEntry("manual-apply-verified", nextEntry));
-  } catch (error) {
-    await writeCandidateRecoveryRecord(paths, {
-      recordedAt: verifiedAppliedAt,
-      candidateId: nextEntry.candidateId,
-      failedStage: "candidate-audit-write",
-      failureMessage: error instanceof Error ? error.message : String(error),
-      registryPath: paths.registryFile
-    });
-    throw error;
-  }
+  await persistCandidateChange(paths, registry, nextEntry, verifiedAppliedAt, () =>
+    buildAuditEntry("manual-apply-verified", nextEntry)
+  );
 
   return nextEntry;
 }

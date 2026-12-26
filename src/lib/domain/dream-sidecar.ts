@@ -11,7 +11,6 @@ import type {
   DreamSidecarRecoveryRecord,
   DreamSidecarSnapshot,
   DreamSidecarSummary,
-  RolloutProvenanceKind,
   SessionContinuityScope
 } from "../types.js";
 import { appendJsonl, fileExists, readJsonFile, writeJsonFileAtomic } from "../util/fs.js";

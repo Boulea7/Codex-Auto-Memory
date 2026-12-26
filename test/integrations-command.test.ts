@@ -16,10 +16,6 @@ const originalHome = process.env.HOME;
 const originalCodexHome = process.env.CODEX_HOME;
 const originalPath = process.env.PATH;
 
-function shellQuoteArg(value: string): string {
-  return `'${value.replace(/'/g, "'\"'\"'")}'`;
-}
-
 async function tempDir(prefix: string): Promise<string> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), prefix));
   tempDirs.push(dir);

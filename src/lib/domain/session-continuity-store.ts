@@ -334,19 +334,6 @@ export class SessionContinuityStore {
     return written;
   }
 
-  private async captureWriteSnapshots(paths: string[]): Promise<SessionContinuityWriteSnapshot[]> {
-    return Promise.all(
-      [...new Set(paths)].map(async (filePath) => {
-        const existed = await fileExists(filePath);
-        return {
-          path: filePath,
-          existed,
-          contents: existed ? await readTextFile(filePath) : null
-        };
-      })
-    );
-  }
-
   private async restoreWriteSnapshots(
     snapshots: SessionContinuityWriteSnapshot[]
   ): Promise<void> {

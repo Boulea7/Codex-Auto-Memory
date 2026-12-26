@@ -1762,7 +1762,7 @@ describe("dist cli smoke", () => {
   it("rejects gemini MCP install from the compiled cli entrypoint because install stays Codex-only", async () => {
     const homeDir = await tempDir("cam-dist-mcp-install-gemini-home-");
     const projectDir = await tempDir("cam-dist-mcp-install-gemini-project-");
-    const realProjectDir = await fs.realpath(projectDir);
+    await fs.realpath(projectDir);
 
     const result = runCli(projectDir, ["mcp", "install", "--host", "gemini", "--json"], {
       entrypoint: "dist",
@@ -2123,7 +2123,7 @@ describe("dist cli smoke", () => {
   it("installs hooks and skills from the compiled cli entrypoint", async () => {
     const homeDir = await tempDir("cam-dist-hook-skill-home-");
     const projectDir = await tempDir("cam-dist-hook-skill-project-");
-    const realProjectDir = await fs.realpath(projectDir);
+    await fs.realpath(projectDir);
     const env = createIsolatedCliEnv(homeDir);
 
     const hooksResult = runCli(projectDir, ["hooks", "install"], {

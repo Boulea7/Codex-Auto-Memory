@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import type { InstructionReviewLane } from "../types.js";
 
 interface PublicPathRoot {
   label: string;
@@ -91,6 +92,20 @@ export function sanitizePublicPathList(
   context: PublicPathContext
 ): string[] {
   return inputs.map((input) => sanitizePublicPath(input, context) ?? input);
+}
+
+export function sanitizeInstructionReviewLanePaths(
+  lane: InstructionReviewLane,
+  context: PublicPathContext
+): InstructionReviewLane {
+  return {
+    ...lane,
+    latestProposalArtifactPath: sanitizePublicPath(lane.latestProposalArtifactPath, context),
+    selectedTargetFile: sanitizePublicPath(lane.selectedTargetFile, context),
+    candidateRecoveryPath:
+      sanitizePublicPath(lane.candidateRecoveryPath, context) ?? lane.candidateRecoveryPath,
+    detectedInstructionTargets: sanitizePublicPathList(lane.detectedInstructionTargets, context)
+  };
 }
 
 export function sanitizeKnownPathsInText(

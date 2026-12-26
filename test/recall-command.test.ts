@@ -2332,7 +2332,11 @@ describe("runRecall", () => {
       latestProposalArtifactPath: expect.stringContaining(
         `${path.sep}dream${path.sep}review${path.sep}proposals${path.sep}`
       ),
-      selectedTargetFile: expect.stringContaining(`${path.sep}AGENTS.md`),
+      selectedTargetFile: path.join("<project-root>", "AGENTS.md"),
+      detectedInstructionTargets: expect.arrayContaining([path.join("<project-root>", "AGENTS.md")]),
+      candidateRecoveryPath: expect.stringMatching(
+        /^<(?:memory-root|absolute-path)>[\\/](?:.*[\\/])?dream-candidate-recovery\.json$/
+      ),
       selectedTargetKind: "agents-root",
       targetHost: "shared",
       applyReadinessStatus: "safe",

@@ -1,3 +1,12 @@
+import {
+  isContinuityConfidence,
+  isContinuityFallbackReason,
+  isContinuityTrigger,
+  isEvidenceCounts,
+  isExtractorMode,
+  isStringArray,
+  isWriteMode
+} from "./audit-record-fields.js";
 import type {
   AppConfig,
   ContinuityRecoveryRecord,
@@ -28,59 +37,8 @@ function describeFallbackReason(reason?: SessionContinuityDiagnostics["fallbackR
   }
 }
 
-function isExtractorPath(value: unknown): value is "codex" | "heuristic" {
-  return value === "codex" || value === "heuristic";
-}
-
-function isAuditTrigger(value: unknown): value is SessionContinuityAuditTrigger {
-  return (
-    value === undefined ||
-    value === "manual-save" ||
-    value === "manual-refresh" ||
-    value === "wrapper-auto-save"
-  );
-}
-
-function isConfidence(value: unknown): value is SessionContinuityConfidence {
-  return value === "high" || value === "medium" || value === "low";
-}
-
-function isWriteMode(value: unknown): value is SessionContinuityWriteMode {
-  return value === undefined || value === "merge" || value === "replace";
-}
-
-function isFallbackReason(value: unknown): value is SessionContinuityFallbackReason {
-  return (
-    value === undefined ||
-    value === "codex-command-failed" ||
-    value === "invalid-json" ||
-    value === "invalid-structure" ||
-    value === "low-signal" ||
-    value === "configured-heuristic"
-  );
-}
-
-function isEvidenceCounts(
-  value: unknown
-): value is SessionContinuityAuditEntry["evidenceCounts"] {
-  if (!value || typeof value !== "object") {
-    return false;
-  }
-
-  const counts = value as Record<string, unknown>;
-  return (
-    typeof counts.successfulCommands === "number" &&
-    typeof counts.failedCommands === "number" &&
-    typeof counts.fileWrites === "number" &&
-    typeof counts.nextSteps === "number" &&
-    typeof counts.untried === "number"
-  );
-}
-
 export function normalizeSessionContinuityWarnings(value: unknown): string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "string")
-    ? value
-    : [];
+  return isStringArray(value) ? value : [];
 }
 
 export function normalizeSessionContinuityConfidence(
@@ -88,7 +46,7 @@ export function normalizeSessionContinuityConfidence(
   warnings: string[],
   fallbackReason?: SessionContinuityFallbackReason
 ): SessionContinuityConfidence {
-  if (isConfidence(confidence)) {
+  if (isContinuityConfidence(confidence)) {
     return confidence;
   }
 
@@ -110,21 +68,20 @@ export function isSessionContinuityAuditEntry(value: unknown): value is SessionC
     typeof entry.generatedAt === "string" &&
     typeof entry.projectId === "string" &&
     typeof entry.worktreeId === "string" &&
-    isExtractorPath(entry.configuredExtractorMode) &&
-    isAuditTrigger(entry.trigger) &&
+    isExtractorMode(entry.configuredExtractorMode) &&
+    isContinuityTrigger(entry.trigger) &&
     isWriteMode(entry.writeMode) &&
     (entry.scope === "project" || entry.scope === "project-local" || entry.scope === "both") &&
     typeof entry.rolloutPath === "string" &&
     typeof entry.sourceSessionId === "string" &&
-    isExtractorPath(entry.preferredPath) &&
-    isExtractorPath(entry.actualPath) &&
-    (entry.confidence === undefined || isConfidence(entry.confidence)) &&
+    isExtractorMode(entry.preferredPath) &&
+    isExtractorMode(entry.actualPath) &&
+    (entry.confidence === undefined || isContinuityConfidence(entry.confidence)) &&
     warnings.length === (Array.isArray(entry.warnings) ? entry.warnings.length : 0) &&
-    isFallbackReason(entry.fallbackReason) &&
+    isContinuityFallbackReason(entry.fallbackReason) &&
     (entry.codexExitCode === undefined || typeof entry.codexExitCode === "number") &&
     isEvidenceCounts(entry.evidenceCounts) &&
-    Array.isArray(entry.writtenPaths) &&
-    entry.writtenPaths.every((item) => typeof item === "string")
+    isStringArray(entry.writtenPaths)
   );
 }
 

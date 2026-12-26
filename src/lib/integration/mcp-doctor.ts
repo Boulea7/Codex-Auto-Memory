@@ -31,7 +31,6 @@ import {
 import { isCommandAvailableInPath } from "./command-path.js";
 import {
   buildInstructionReviewLane,
-  getDreamCandidateProposalArtifactPath,
   getLatestDreamProposalCandidate,
   listDreamCandidates
 } from "../domain/dream-candidates.js";
@@ -1189,7 +1188,7 @@ export async function inspectMcpDoctor(options: {
       state: "all"
     })
   );
-  const instructionLayer = await discoverInstructionLayer(projectRoot);
+  await discoverInstructionLayer(projectRoot);
   const instructionReviewLane = await buildInstructionReviewLane(runtime, {
     cwd: options.explicitCwd ? projectRoot : undefined
   });

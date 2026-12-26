@@ -1,3 +1,17 @@
+import {
+  currentReasonCounts,
+  isContinuityConfidence,
+  isContinuityFallbackReason,
+  isContinuityTrigger,
+  isCurrentRejection,
+  isEvidenceCounts,
+  isExtractorMode,
+  isMemoryConflictCandidate,
+  isMemoryScope,
+  isRejectedReasonCounts,
+  isStringArray,
+  isWriteMode
+} from "./audit-record-fields.js";
 import type {
   AppConfig,
   ContinuityRecoveryRecord,
@@ -6,150 +20,13 @@ import type {
   MemoryOperationRejectionReason,
   MemoryScope,
   RejectedMemoryOperationSummary,
-  SessionContinuityConfidence,
   SessionContinuityAuditTrigger,
   SessionContinuityDiagnostics,
-  SessionContinuityEvidenceCounts,
-  SessionContinuityFallbackReason,
   SessionContinuityScope,
   SessionContinuityWriteMode,
   SyncRecoveryFailedStage,
   SyncRecoveryRecord
 } from "../types.js";
-
-function isMemoryScope(value: unknown): value is MemoryScope {
-  return value === "global" || value === "project" || value === "project-local";
-}
-
-function isExtractorMode(value: unknown): value is AppConfig["extractorMode"] {
-  return value === "codex" || value === "heuristic";
-}
-
-function isExtractorPath(value: unknown): value is "codex" | "heuristic" {
-  return value === "codex" || value === "heuristic";
-}
-
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "string");
-}
-
-function isConflictSource(value: unknown): value is MemoryConflictCandidate["source"] {
-  return value === "within-rollout" || value === "existing-memory";
-}
-
-function isConflictResolution(value: unknown): value is MemoryConflictCandidate["resolution"] {
-  return value === "suppressed";
-}
-
-function isMemoryConflictCandidate(value: unknown): value is MemoryConflictCandidate {
-  if (!value || typeof value !== "object") {
-    return false;
-  }
-
-  const candidate = value as Record<string, unknown>;
-  return (
-    isMemoryScope(candidate.scope) &&
-    typeof candidate.topic === "string" &&
-    typeof candidate.candidateSummary === "string" &&
-    isStringArray(candidate.conflictsWith) &&
-    isConflictSource(candidate.source) &&
-    isConflictResolution(candidate.resolution)
-  );
-}
-
-function isMemoryOperationRejectionReason(
-  value: unknown
-): value is MemoryOperationRejectionReason {
-  return (
-    value === "unknown-topic" ||
-    value === "sensitive" ||
-    value === "volatile" ||
-    value === "empty-summary" ||
-    value === "operation-cap"
-  );
-}
-
-function isLegacyMemoryOperationRejectionReason(value: unknown): value is "detail-truncated" {
-  return value === "detail-truncated";
-}
-
-function isRejectedReasonCounts(
-  value: unknown
-): value is Partial<Record<MemoryOperationRejectionReason, number>> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return false;
-  }
-
-  return Object.entries(value).every(
-    ([key, count]) =>
-      (isMemoryOperationRejectionReason(key) || isLegacyMemoryOperationRejectionReason(key)) &&
-      typeof count === "number" &&
-      count >= 0
-  );
-}
-
-function isRejectedMemoryOperationSummary(
-  value: unknown
-): value is RejectedMemoryOperationSummary {
-  if (!value || typeof value !== "object") {
-    return false;
-  }
-
-  const summary = value as Record<string, unknown>;
-  return (
-    (summary.action === "upsert" ||
-      summary.action === "delete" ||
-      summary.action === "archive") &&
-    isMemoryScope(summary.scope) &&
-    typeof summary.topic === "string" &&
-    typeof summary.id === "string" &&
-    (isMemoryOperationRejectionReason(summary.reason) ||
-      isLegacyMemoryOperationRejectionReason(summary.reason))
-  );
-}
-
-function isContinuityTrigger(value: unknown): value is SessionContinuityAuditTrigger {
-  return (
-    value === undefined ||
-    value === "manual-save" ||
-    value === "manual-refresh" ||
-    value === "wrapper-auto-save"
-  );
-}
-
-function isWriteMode(value: unknown): value is SessionContinuityWriteMode {
-  return value === undefined || value === "merge" || value === "replace";
-}
-
-function isContinuityConfidence(value: unknown): value is SessionContinuityConfidence {
-  return value === "high" || value === "medium" || value === "low";
-}
-
-function isEvidenceCounts(value: unknown): value is SessionContinuityEvidenceCounts {
-  if (!value || typeof value !== "object") {
-    return false;
-  }
-
-  const counts = value as Record<string, unknown>;
-  return (
-    typeof counts.successfulCommands === "number" &&
-    typeof counts.failedCommands === "number" &&
-    typeof counts.fileWrites === "number" &&
-    typeof counts.nextSteps === "number" &&
-    typeof counts.untried === "number"
-  );
-}
-
-function isContinuityFallbackReason(value: unknown): value is SessionContinuityFallbackReason {
-  return (
-    value === undefined ||
-    value === "codex-command-failed" ||
-    value === "invalid-json" ||
-    value === "invalid-structure" ||
-    value === "low-signal" ||
-    value === "configured-heuristic"
-  );
-}
 
 function isSyncRecoveryFailedStage(value: unknown): value is SyncRecoveryFailedStage {
   return value === "audit-write" || value === "processed-state-write";
@@ -176,21 +53,10 @@ export function isSyncRecoveryRecord(value: unknown): value is SyncRecoveryRecor
 
   const record = value as Record<string, unknown>;
   const conflicts = Array.isArray(record.conflicts)
-    ? record.conflicts.filter((candidate): candidate is MemoryConflictCandidate =>
-        isMemoryConflictCandidate(candidate)
-      )
+    ? record.conflicts.filter(isMemoryConflictCandidate)
     : [];
-  const noopOperationCount =
-    typeof record.noopOperationCount === "number" ? record.noopOperationCount : 0;
-  const suppressedOperationCount =
-    typeof record.suppressedOperationCount === "number" ? record.suppressedOperationCount : 0;
-  const rejectedOperationCount =
-    typeof record.rejectedOperationCount === "number" ? record.rejectedOperationCount : 0;
   const rejectedOperations = Array.isArray(record.rejectedOperations)
-    ? record.rejectedOperations.filter((operation): operation is RejectedMemoryOperationSummary =>
-        isRejectedMemoryOperationSummary(operation) &&
-        isMemoryOperationRejectionReason(operation.reason)
-      )
+    ? record.rejectedOperations.filter(isCurrentRejection)
     : [];
   return (
     typeof record.recordedAt === "string" &&
@@ -207,9 +73,6 @@ export function isSyncRecoveryRecord(value: unknown): value is SyncRecoveryRecor
     isOptionalNonNegativeNumberField(record, "noopOperationCount") &&
     isOptionalNonNegativeNumberField(record, "suppressedOperationCount") &&
     isOptionalNonNegativeNumberField(record, "rejectedOperationCount") &&
-    noopOperationCount >= 0 &&
-    suppressedOperationCount >= 0 &&
-    rejectedOperationCount >= 0 &&
     (record.rejectedReasonCounts === undefined || isRejectedReasonCounts(record.rejectedReasonCounts)) &&
     rejectedOperations.length === (Array.isArray(record.rejectedOperations) ? record.rejectedOperations.length : 0) &&
     Array.isArray(record.scopesTouched) &&
@@ -227,11 +90,7 @@ export function normalizeSyncRecoveryRecord(record: SyncRecoveryRecord): SyncRec
     noopOperationCount: record.noopOperationCount ?? 0,
     suppressedOperationCount: record.suppressedOperationCount ?? 0,
     rejectedOperationCount: record.rejectedOperationCount ?? 0,
-    rejectedReasonCounts: Object.fromEntries(
-      Object.entries(record.rejectedReasonCounts ?? {}).filter(([reason]) =>
-        isMemoryOperationRejectionReason(reason)
-      )
-    ),
+    rejectedReasonCounts: currentReasonCounts(record.rejectedReasonCounts ?? {}),
     rejectedOperations: record.rejectedOperations ?? [],
     conflicts: record.conflicts ?? []
   };
@@ -255,8 +114,8 @@ export function isContinuityRecoveryRecord(
     isWriteMode(record.writeMode) &&
     (record.scope === "project" || record.scope === "project-local" || record.scope === "both") &&
     isStringArray(record.writtenPaths) &&
-    isExtractorPath(record.preferredPath) &&
-    isExtractorPath(record.actualPath) &&
+    isExtractorMode(record.preferredPath) &&
+    isExtractorMode(record.actualPath) &&
     (record.confidence === undefined || isContinuityConfidence(record.confidence)) &&
     (record.warnings === undefined || isStringArray(record.warnings)) &&
     isContinuityFallbackReason(record.fallbackReason) &&
