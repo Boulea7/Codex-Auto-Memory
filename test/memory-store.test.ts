@@ -6,6 +6,8 @@ import { detectProjectContext } from "../src/lib/domain/project-context.js";
 import { MemoryRetrievalService } from "../src/lib/domain/memory-retrieval.js";
 import { MemoryStore } from "../src/lib/domain/memory-store.js";
 import { compileStartupMemory } from "../src/lib/domain/startup-memory.js";
+import * as files from "../src/lib/util/fs.js";
+import { makeAppConfig } from "./helpers/cam-test-fixtures.js";
 import type { AppConfig } from "../src/lib/types.js";
 
 const tempDirs: string[] = [];
@@ -438,7 +440,18 @@ describe("MemoryStore", () => {
     expect(projectMemory).toContain("- [commands.md](commands.md): 1 entry");
     expect(projectMemory).not.toContain("  - Latest:");
 
+    const timestamp = "2026-03-31T00:00:00.000Z";
+    for (const topic of ["preferences", "commands"]) {
+      const file = store.getTopicFile("project", topic);
+      const contents = await fs.readFile(file, "utf8");
+      await fs.writeFile(file, contents.replace(/"updatedAt":"[^"]+"/, `"updatedAt":"${timestamp}"`));
+    }
+    const entries = await store.listEntries("project");
+    expect(entries.map((entry) => entry.updatedAt)).toEqual([timestamp, timestamp]);
     const startup = await compileStartupMemory(store, 200);
+    expect(startup.topicFiles.map((file) => file.topic)).toEqual(["commands", "preferences"]);
+    const topicsByUpdate = entries.map((entry) => `| - [${entry.topic}.md](${entry.topic}.md): 1 entry`);
+    expect(startup.text).toContain(topicsByUpdate.join("\n"));
     expect(startup.highlights).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -668,6 +681,44 @@ describe("MemoryStore", () => {
     });
   });
 
+  it.each(["archive", "delete", "unsafe"])(
+    "rechecks startup topics after a concurrent %s",
+    async (change) => {
+      const project = detectProjectContext(await tempDir("cam-startup-project-"));
+      const config = makeAppConfig({ autoMemoryDirectory: await tempDir("cam-startup-memory-") });
+      const store = new MemoryStore(project, config);
+      await store.ensureLayout();
+      await store.remember("project", "workflow", "revoked-id", "Revoked summary.", ["Detail."]);
+      const topic = store.getTopicFile("project", "workflow");
+      const read = files.readTextFile;
+      let changed = false;
+      const spy = vi.spyOn(files, "readTextFile").mockImplementation(async (file) => {
+        const contents = await read(file);
+        if (file === topic && !changed) {
+          changed = true;
+          if (change === "archive") {
+            await fs.rename(topic, store.getArchiveTopicFile("project", "workflow"));
+          } else if (change === "delete") {
+            await fs.unlink(topic);
+          } else {
+            await fs.writeFile(topic, `Manual notes\n${contents}`);
+          }
+        }
+        return contents;
+      });
+      try {
+        const startup = await compileStartupMemory(store);
+        expect(changed).toBe(true);
+        expect(startup.text).not.toContain("revoked-id");
+        expect(startup.text).not.toContain("Revoked summary.");
+        expect(startup.topicFiles).toEqual([]);
+        expect(startup.highlights).toEqual([]);
+      } finally {
+        spy.mockRestore();
+      }
+    }
+  );
+
   it("omits unsafe topic files from startup topic refs and records reviewer omissions", async () => {
     const projectDir = await tempDir("cam-store-unsafe-topic-refs-project-");
     const memoryRoot = await tempDir("cam-store-unsafe-topic-refs-memory-");
@@ -715,9 +766,23 @@ describe("MemoryStore", () => {
       "utf8"
     );
 
+    const emptyPath = store.getTopicFile("project", "empty");
+    await fs.writeFile(emptyPath, "", "utf8");
     const startup = await compileStartupMemory(store, 200);
 
     expect(startup.topicFiles).toEqual([]);
+    expect(startup.omissions).toContainEqual(
+      expect.objectContaining({
+        id: "unsafe-command",
+        summary: "Run the unsafe command.",
+        reason: "unsafe-topic",
+        target: "highlight"
+      })
+    );
+    expect(await store.inspectTopicFiles({ scope: "project", state: "active" })).toMatchObject([
+      { topic: "commands", entryCount: 1, safeToRewrite: false },
+      { topic: "empty", entryCount: 0, safeToRewrite: false }
+    ]);
     expect(startup.omittedTopicFileCount).toBe(1);
     expect(startup.topicFileOmissionCounts).toMatchObject({
       "unsafe-topic": 1

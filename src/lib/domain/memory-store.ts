@@ -9,7 +9,6 @@ import type {
   MemoryEntry,
   MemoryLayoutDiagnostic,
   MemoryLifecycleAttempt,
-  MemoryHistoryRecordState,
   MemoryLineageSummary,
   MemoryMutation,
   MemoryOperation,
@@ -384,6 +383,30 @@ function parseTopicFile(contents: string, topic: string): TopicFileParseResult {
   };
 }
 
+function topicDiagnostic(
+  ref: TopicFileRef,
+  state: MemoryRecordState,
+  parsed: TopicFileParseResult
+): TopicFileDiagnostic {
+  return {
+    scope: ref.scope,
+    state,
+    topic: ref.topic,
+    path: ref.path,
+    safeToRewrite: parsed.safeToRewrite,
+    entryCount: parsed.entries.length,
+    invalidEntryBlockCount: parsed.invalidEntryBlockCount,
+    manualContentDetected: parsed.manualContentDetected,
+    unsafeReason: parsed.unsafeReason
+  };
+}
+
+function compareTopicDiagnostics(left: TopicFileDiagnostic, right: TopicFileDiagnostic): number {
+  return `${left.scope}:${left.state}:${left.topic}`.localeCompare(
+    `${right.scope}:${right.state}:${right.topic}`
+  );
+}
+
 function topicFileContents(topic: string, entries: MemoryEntry[]): string {
   const header = topicFileHeader(topic);
 
@@ -399,15 +422,21 @@ function sortEntriesByUpdatedAt(entries: MemoryEntry[]): MemoryEntry[] {
   return [...entries].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
 }
 
+function buildTopicSections(entries: MemoryEntry[], emptyLine: string): string[] {
+  if (entries.length === 0) {
+    return [emptyLine];
+  }
+
+  const counts = new Map<string, number>();
+  for (const entry of sortEntriesByUpdatedAt(entries)) {
+    counts.set(entry.topic, (counts.get(entry.topic) ?? 0) + 1);
+  }
+  return Array.from(counts, ([topic, count]) =>
+    `- [${topic}.md](${topic}.md): ${count} entr${count === 1 ? "y" : "ies"}`
+  );
+}
+
 function buildIndexContents(scope: MemoryScope, entries: MemoryEntry[]): string {
-  const sortedEntries = sortEntriesByUpdatedAt(entries);
-  const topicSections = sortedEntries.length
-    ? Array.from(new Set(sortedEntries.map((entry) => entry.topic))).map((topic) => {
-        const topicEntries = sortedEntries.filter((entry) => entry.topic === topic);
-        const count = topicEntries.length;
-        return `- [${topic}.md](${topic}.md): ${count} entr${count === 1 ? "y" : "ies"}`;
-      })
-    : ["- No topic files yet."];
   const lines = [
     `# ${topicTitle(scope)} Memory`,
     "",
@@ -415,26 +444,20 @@ function buildIndexContents(scope: MemoryScope, entries: MemoryEntry[]): string 
     "It is intentionally short so it can be injected into Codex at session start.",
     "",
     "## Topics",
-    ...topicSections
+    ...buildTopicSections(entries, "- No topic files yet.")
   ];
 
   return `${lines.join("\n")}\n`;
 }
 
 function buildArchiveIndexContents(scope: MemoryScope, entries: MemoryEntry[]): string {
-  const sortedEntries = sortEntriesByUpdatedAt(entries);
   const lines = [
     `# Archived ${topicTitle(scope)} Memory`,
     "",
     "This file indexes archived memory that stays inspectable but does not participate in default startup recall.",
     "",
     "## Topics",
-    ...(sortedEntries.length
-      ? Array.from(new Set(sortedEntries.map((entry) => entry.topic))).map((topic) => {
-          const count = sortedEntries.filter((entry) => entry.topic === topic).length;
-          return `- [${topic}.md](${topic}.md): ${count} entr${count === 1 ? "y" : "ies"}`;
-        })
-      : ["- No archived topic files yet."])
+    ...buildTopicSections(entries, "- No archived topic files yet.")
   ];
 
   return `${lines.join("\n")}\n`;
@@ -941,8 +964,8 @@ export class MemoryStore {
   private readonly fileOps: MemoryStoreFileOps;
 
   public constructor(
-    private readonly project: ProjectContext,
-    private readonly config: AppConfig,
+    project: ProjectContext,
+    config: AppConfig,
     fileOps: Partial<MemoryStoreFileOps> = {}
   ) {
     const baseDir = config.autoMemoryDirectory ?? getDefaultMemoryDirectory();
@@ -1032,26 +1055,6 @@ export class MemoryStore {
     state: MemoryRecordState
   ): string {
     return state === "active" ? this.getTopicFile(scope, topic) : this.getArchiveTopicFile(scope, topic);
-  }
-
-  private async listTopicMarkdownFiles(
-    scope: MemoryScope,
-    state: MemoryRecordState
-  ): Promise<string[]> {
-    const baseDir = state === "active" ? this.getScopeDir(scope) : this.getArchiveDir(scope);
-    if (!(await fileExists(baseDir))) {
-      return [];
-    }
-
-    return (await fs.readdir(baseDir))
-      .filter(
-        (fileName) =>
-          fileName.endsWith(".md") &&
-          fileName !== "MEMORY.md" &&
-          fileName !== "ARCHIVE.md"
-      )
-      .filter((fileName) => topicNamePattern.test(fileName.replace(/\.md$/u, "")))
-      .sort((left, right) => left.localeCompare(right));
   }
 
   private canonicalIndexFileName(state: MemoryRecordState): "MEMORY.md" | "ARCHIVE.md" {
@@ -1405,25 +1408,6 @@ export class MemoryStore {
     };
   }
 
-  private async readTopicEntriesForRewrite(
-    scope: MemoryScope,
-    topic: string,
-    state: MemoryRecordState
-  ): Promise<MemoryEntry[]> {
-    const parsed = await this.readTopicFileParse(scope, topic, state);
-    if (!parsed) {
-      return [];
-    }
-
-    if (!parsed.parse.safeToRewrite) {
-      throw new Error(
-        `Cannot rewrite topic file ${parsed.path} because ${parsed.parse.unsafeReason ?? "it is not safely round-trippable"}. Fix the file manually before editing durable memory.`
-      );
-    }
-
-    return parsed.parse.entries;
-  }
-
   private async assertTopicFileSafeForRewrite(
     scope: MemoryScope,
     topic: string,
@@ -1553,20 +1537,17 @@ export class MemoryStore {
     return false;
   }
 
-  public async listEntries(
+  private async scanTopicFiles(
     scope: MemoryScope,
-    state: MemoryRecordState = "active",
-    options: {
-      excludeUnsafeTopics?: boolean;
-    } = {}
-  ): Promise<MemoryEntry[]> {
+    state: MemoryRecordState,
+    visit: (ref: TopicFileRef, parsed: TopicFileParseResult) => void
+  ): Promise<void> {
     const scopeDir = state === "active" ? this.getScopeDir(scope) : this.getArchiveDir(scope);
     if (!(await fileExists(scopeDir))) {
-      return [];
+      return;
     }
 
     const files = await fs.readdir(scopeDir);
-    const entries: MemoryEntry[] = [];
     for (const fileName of files) {
       if (
         !fileName.endsWith(".md") ||
@@ -1580,14 +1561,24 @@ export class MemoryStore {
       if (!topicNamePattern.test(topic)) {
         continue;
       }
-      const contents = await readTextFile(path.join(scopeDir, fileName));
-      const parsedTopic = parseTopicFile(contents, topic);
-      if (options.excludeUnsafeTopics && !parsedTopic.safeToRewrite) {
-        continue;
-      }
-      entries.push(...parsedTopic.entries);
+      const filePath = path.join(scopeDir, fileName);
+      visit({ scope, topic, path: filePath }, parseTopicFile(await readTextFile(filePath), topic));
     }
+  }
 
+  public async listEntries(
+    scope: MemoryScope,
+    state: MemoryRecordState = "active",
+    options: {
+      excludeUnsafeTopics?: boolean;
+    } = {}
+  ): Promise<MemoryEntry[]> {
+    const entries: MemoryEntry[] = [];
+    await this.scanTopicFiles(scope, state, (_, parsed) => {
+      if (!options.excludeUnsafeTopics || parsed.safeToRewrite) {
+        entries.push(...parsed.entries);
+      }
+    });
     return entries.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
   }
 
@@ -1602,40 +1593,12 @@ export class MemoryStore {
     scope: MemoryScope,
     state: MemoryRecordState = "active"
   ): Promise<TopicFileRef[]> {
-    const scopeDir = state === "active" ? this.getScopeDir(scope) : this.getArchiveDir(scope);
-    if (!(await fileExists(scopeDir))) {
-      return [];
-    }
-
-    const files = await fs.readdir(scopeDir);
     const refs: TopicFileRef[] = [];
-    for (const fileName of files) {
-      if (
-        !fileName.endsWith(".md") ||
-        fileName === "MEMORY.md" ||
-        fileName === "ARCHIVE.md"
-      ) {
-        continue;
+    await this.scanTopicFiles(scope, state, (ref, parsed) => {
+      if (parsed.entries.length > 0) {
+        refs.push(ref);
       }
-
-      const topic = fileName.replace(/\.md$/u, "");
-      if (!topicNamePattern.test(topic)) {
-        continue;
-      }
-
-      const filePath = path.join(scopeDir, fileName);
-      const parsedTopic = parseTopicFile(await readTextFile(filePath), topic);
-      if (parsedTopic.entries.length === 0) {
-        continue;
-      }
-
-      refs.push({
-        scope,
-        topic,
-        path: filePath
-      });
-    }
-
+    });
     return refs.sort((left, right) => left.topic.localeCompare(right.topic));
   }
 
@@ -1685,48 +1648,13 @@ export class MemoryStore {
 
     for (const scope of scopes) {
       for (const state of states) {
-        const scopeDir = state === "active" ? this.getScopeDir(scope) : this.getArchiveDir(scope);
-        if (!(await fileExists(scopeDir))) {
-          continue;
-        }
-
-        const files = await fs.readdir(scopeDir);
-        for (const fileName of files) {
-          if (
-            !fileName.endsWith(".md") ||
-            fileName === "MEMORY.md" ||
-            fileName === "ARCHIVE.md"
-          ) {
-            continue;
-          }
-
-          const topic = fileName.replace(/\.md$/u, "");
-          if (!topicNamePattern.test(topic)) {
-            continue;
-          }
-
-          const filePath = path.join(scopeDir, fileName);
-          const parsedTopic = parseTopicFile(await readTextFile(filePath), topic);
-          diagnostics.push({
-            scope,
-            state,
-            topic,
-            path: filePath,
-            safeToRewrite: parsedTopic.safeToRewrite,
-            entryCount: parsedTopic.entries.length,
-            invalidEntryBlockCount: parsedTopic.invalidEntryBlockCount,
-            manualContentDetected: parsedTopic.manualContentDetected,
-            unsafeReason: parsedTopic.unsafeReason
-          });
-        }
+        await this.scanTopicFiles(scope, state, (ref, parsed) => {
+          diagnostics.push(topicDiagnostic(ref, state, parsed));
+        });
       }
     }
 
-    return diagnostics.sort((left, right) =>
-      `${left.scope}:${left.state}:${left.topic}`.localeCompare(
-        `${right.scope}:${right.state}:${right.topic}`
-      )
-    );
+    return diagnostics.sort(compareTopicDiagnostics);
   }
 
   public async getEntryByRef(ref: string): Promise<MemoryDetailsResult | null> {
@@ -2651,47 +2579,6 @@ export class MemoryStore {
     };
   }
 
-  private async upsertEntry(
-    entry: MemoryEntry,
-    state: MemoryRecordState = "active"
-  ): Promise<void> {
-    const topicFile =
-      state === "active"
-        ? this.getTopicFile(entry.scope, entry.topic)
-        : this.getArchiveTopicFile(entry.scope, entry.topic);
-    const entries = await this.readTopicEntriesForRewrite(entry.scope, entry.topic, state);
-
-    const nextEntries = [...entries.filter((current) => current.id !== entry.id), entry];
-    await this.fileOps.writeTextFile(topicFile, topicFileContents(entry.topic, nextEntries));
-  }
-
-  private async deleteEntry(
-    scope: MemoryScope,
-    topic: string,
-    id: string,
-    state: MemoryRecordState = "active"
-  ): Promise<boolean> {
-    const topicFile =
-      state === "active" ? this.getTopicFile(scope, topic) : this.getArchiveTopicFile(scope, topic);
-    if (!(await fileExists(topicFile))) {
-      return false;
-    }
-
-    const existingEntries = await this.readTopicEntriesForRewrite(scope, topic, state);
-    const nextEntries = existingEntries.filter((entry) => entry.id !== id);
-    if (nextEntries.length === existingEntries.length) {
-      return false;
-    }
-
-    if (nextEntries.length === 0) {
-      await this.fileOps.deleteFile(topicFile);
-    } else {
-      await this.fileOps.writeTextFile(topicFile, topicFileContents(topic, nextEntries));
-    }
-
-    return true;
-  }
-
   public async forget(
     scope: MemoryScope | "all",
     query: string,
@@ -2949,10 +2836,6 @@ export class MemoryStore {
       },
       warnings
     };
-  }
-
-  private async appendHistoryEntry(entry: MemoryTimelineEvent): Promise<void> {
-    await appendJsonl(this.getHistoryPath(entry.scope), entry);
   }
 
   private async findEntry(
