@@ -70,7 +70,15 @@ The payload can include up to four distinct summary highlights (two per scope) a
 
 Each scope follows the second tree as data accumulates. Use `global/` for personal preferences, `project/` for shared build commands and architecture, and `locals/<worktree-id>/` for worktree-specific notes. Git worktrees share a project via the common Git directory. Outside Git the resolved working directory identifies both scopes.
 
-Local continuity defaults to `<project-root>/.codex-auto-memory/sessions/active.md`. Runtime config precedence increases from defaults through user, shared project, local project and explicit overrides to managed config. Although `cam init` writes continuity defaults to `codex-auto-memory.json`, the runtime ignores shared continuity settings and storage redirects. Use `.codex-auto-memory.local.json` for local overrides.
+Local continuity defaults to `<project-root>/.codex-auto-memory/sessions/active.md`.
+
+## Configuration precedence
+
+From lowest to highest, the runtime applies defaults, user config, shared project config, local project config, explicit overrides and managed config.
+
+- When `cam init` creates `.codex-auto-memory.local.json`, it sets `autoMemoryEnabled` to `true`. This overrides a shared `false`. Remove the local key to inherit the shared value.
+- The runtime ignores `autoMemoryDirectory` and continuity settings in shared `codex-auto-memory.json`, including continuity defaults written by `cam init`. Use the local file for these overrides.
+- The wrapper ignores shared `codexBinary` by default but accepts a local override. `cam doctor` ignores `codexBinary` from both project files, so it may probe a different executable.
 
 ## Retrieval and integrations
 

@@ -70,7 +70,15 @@ flowchart TD
 
 各层随数据积累形成第二棵树。`global/` 保存个人偏好，`project/` 保存共享构建命令和架构约束，`locals/<worktree-id>/` 保存工作树特有的记录。Git 工作树通过公共 Git 目录识别同一项目。非 Git 目录以当前工作目录的真实路径识别项目和工作树。
 
-本地会话状态默认位于 `<project-root>/.codex-auto-memory/sessions/active.md`。运行时配置优先级从低到高依次是默认值、用户、项目共享、项目本地、显式覆盖和托管配置。虽然 `cam init` 会把会话恢复默认值写入 `codex-auto-memory.json`，但运行时忽略共享配置中的会话恢复设置和存储目录重定向。本地覆盖请写入 `.codex-auto-memory.local.json`。
+本地会话状态默认位于 `<project-root>/.codex-auto-memory/sessions/active.md`。
+
+## 配置优先级
+
+运行时配置优先级从低到高依次是默认值、用户、项目共享、项目本地、显式覆盖和托管配置。
+
+- `cam init` 新建 `.codex-auto-memory.local.json` 时会把 `autoMemoryEnabled` 设为 `true`，覆盖共享配置中的 `false`。要沿用共享值，请移除本地配置中的这个字段。
+- 运行时忽略共享文件 `codex-auto-memory.json` 中的 `autoMemoryDirectory` 和会话恢复设置，包括 `cam init` 写入的会话恢复默认值。这些设置可写入本地配置。
+- 包装器默认忽略共享配置中的 `codexBinary`，接受项目本地配置的覆盖。`cam doctor` 对两个项目配置文件中的 `codexBinary` 都会忽略，因此它检测的可执行文件可能与包装器实际使用的不同。
 
 ## 检索与集成
 

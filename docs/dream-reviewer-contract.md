@@ -9,7 +9,7 @@ Dream 把会话摘要、相关记忆和待审候选保存在独立 JSON 文件�
 - `cam dream build` 显式写入快照和相关审计记录，无需开启自动构建，`cam dream inspect` 只读查看。
 - `cam memory --json` 包含 `instructionLayer`、`loadReasons`、`startupBudgetLedger` 和 `dreamSidecar`。
 - `cam session status --json` 和 `cam session load --json` 提供 `resumeContext` 和 `dreamSidecar`。
-- `cam recall search --json` 的 `querySurfacing` 提供 `suggestedDreamRefs`、`suggestedInstructionFiles` 和 `suggestedTeamEntries`。
+- `cam recall search pnpm --json` 的 `querySurfacing` 提供 `suggestedDreamRefs`、`suggestedInstructionFiles` 和 `suggestedTeamEntries`。
 
 ## 快照与审计
 
@@ -27,7 +27,7 @@ Dream 把会话摘要、相关记忆和待审候选保存在独立 JSON 文件�
 | --- | --- |
 | `candidates` | 列出候选。子会话候选默认处于 blocked 状态 |
 | `adopt` | 允许受阻的子会话候选进入主审查流程，仍需审核 |
-| `review` | 记录批准、拒绝或待定状态，不写长期记忆 |
+| `review` | 必须从 `--approve`、`--reject`、`--defer` 中选一项。只记录审核决定，不写长期记忆 |
 | `promote-prep` | 记录准备状态和审计。长期记忆候选预览目标与生命周期，指令候选可生成提案文件 |
 | `promote` | 经批准的长期记忆通过现有写入与审计流程落盘。指令候选只生成提案，进入 `manual-apply-pending` |
 | `proposal` | 只读查看提案，不改变审查状态 |
@@ -36,7 +36,9 @@ Dream 把会话摘要、相关记忆和待审候选保存在独立 JSON 文件�
 
 ## 指令提案
 
-Dream 不直接改写指令文件。用 `promote-prep` 或 `promote` 的 `--target-file` 在仓库已发现的指令文件中指定目标。该选择不改变默认排序。检查 `selectedTarget`、`rankedTargets`、`guidanceBlock` 和 `patchPreview`，再按 `artifactPath`、`manualWorkflow` 和 `applyReadiness` 核对本地文件、摘要和差异。已拒绝或过期的提案不应继续作为推荐操作。
+Dream 不直接改写指令文件。用 `promote-prep` 或 `promote` 的 `--target-file` 在仓库已发现的指令文件中指定目标。该选择不改变默认排序。检查 `selectedTarget`、`rankedTargets`、`guidanceBlock` 和 `patchPreview`，再按 `artifactPath`、`manualWorkflow` 和 `applyReadiness` 核对本地文件、摘要和差异。
+
+若候选处于 `manual-apply-pending` 且就绪状态为 `stale` 或 `blocked`，先重新运行 `promote-prep` 和 `promote`。只有就绪状态为 `safe` 时才推荐在人工应用后执行 `verify-apply`。
 
 ## 自动构建与只读查询
 
