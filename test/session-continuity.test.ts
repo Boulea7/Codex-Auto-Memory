@@ -17,7 +17,7 @@ import { detectProjectContext } from "../src/lib/domain/project-context.js";
 import { collectSessionContinuityEvidenceBuckets } from "../src/lib/extractor/session-continuity-evidence.js";
 import { buildSessionContinuityPrompt } from "../src/lib/extractor/session-continuity-prompt.js";
 import { SessionContinuitySummarizer } from "../src/lib/extractor/session-continuity-summarizer.js";
-import { runCommandCapture } from "../src/lib/util/process.js";
+import "../src/lib/util/process.js";
 import type { RolloutEvidence } from "../src/lib/types.js";
 import {
   initGitRepo,

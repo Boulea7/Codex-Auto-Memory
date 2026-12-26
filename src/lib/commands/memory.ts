@@ -4,13 +4,7 @@ import { buildCompactHistoryPreview } from "../domain/reviewer-history.js";
 import { openPath } from "../util/open.js";
 import { compileStartupMemory } from "../domain/startup-memory.js";
 import { filterUnsafeTopicDiagnostics } from "../domain/memory-store.js";
-import {
-  buildInstructionReviewLane,
-  buildDreamQueueSummary,
-  getLatestDreamProposalCandidate,
-  getDreamCandidateProposalArtifactPath,
-  listDreamCandidates
-} from "../domain/dream-candidates.js";
+import { buildInstructionReviewLane } from "../domain/dream-candidates.js";
 import { discoverInstructionLayer } from "../domain/instruction-memory.js";
 import { inspectDreamSidecar } from "../domain/dream-sidecar.js";
 import type {

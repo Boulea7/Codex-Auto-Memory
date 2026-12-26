@@ -30,7 +30,6 @@ function baseConfig(memoryRoot: string): AppConfig {
 }
 
 async function processedIdentity(
-  service: SyncService,
   rolloutPath: string,
   sessionId: string
 ): Promise<ProcessedRolloutIdentity> {
@@ -238,7 +237,7 @@ describe("SyncService", () => {
     const result = await service.syncRollout(rolloutPath, true);
     const projectEntries = await service.memoryStore.listEntries("project");
     const auditEntries = await service.memoryStore.readRecentSyncAuditEntries(5);
-    const identity = await processedIdentity(service, rolloutPath, "session-1");
+    const identity = await processedIdentity(rolloutPath, "session-1");
 
     expect(result.skipped).toBe(false);
     expect(projectEntries.map((entry) => entry.summary).join("\n")).toContain("pnpm");
@@ -276,7 +275,7 @@ describe("SyncService", () => {
 
     const result = await service.syncRollout(rolloutPath, true);
     const auditEntries = await service.memoryStore.readRecentSyncAuditEntries(5);
-    const identity = await processedIdentity(service, rolloutPath, "session-2");
+    const identity = await processedIdentity(rolloutPath, "session-2");
 
     expect(result.skipped).toBe(false);
     expect(result.applied).toEqual([]);

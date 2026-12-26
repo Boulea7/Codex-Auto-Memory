@@ -216,10 +216,6 @@ async function readTomlFile(pathname: string): Promise<Record<string, unknown>> 
   return toml.parse(raw) as Record<string, unknown>;
 }
 
-async function readJsonFile(pathname: string): Promise<Record<string, unknown>> {
-  return JSON.parse(await fs.readFile(pathname, "utf8")) as Record<string, unknown>;
-}
-
 async function writeCamShim(binDir: string): Promise<void> {
   if (process.platform === "win32") {
     await fs.writeFile(path.join(binDir, "cam.cmd"), "@echo off\r\nexit /b 0\r\n", "utf8");
@@ -1387,7 +1383,7 @@ describe("mcp command", () => {
     const homeDir = await tempDir("cam-mcp-print-codex-cwd-home-");
     const projectDir = await tempDir("cam-mcp-print-codex-cwd-project-");
     const callerDir = await tempDir("cam-mcp-print-codex-cwd-caller-");
-    const realProjectDir = await fs.realpath(projectDir);
+    await fs.realpath(projectDir);
     process.env.HOME = homeDir;
 
     const result = runCli(
