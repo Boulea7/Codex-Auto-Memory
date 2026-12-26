@@ -1,55 +1,61 @@
-# Documentation Hub
+# Documentation
 
-[简体中文](./README.md) · [繁體中文](./README.zh-TW.md) · [English](./README.en.md) · [日本語](./README.ja.md) · [Русский](./README.ru.md)
-
-Use this hub to jump to the shortest useful document for your task.
+[简体中文](./README.md) · [繁體中文](./README.zh-TW.md) · [English docs hub](./README.en.md) · [日本語](./README.ja.md) · [Русский](./README.ru.md)
 
 ## Start here
 
-### First-time readers
+1. [Install and try it](../README.en.md) · `cam --version` should print a version number.
+2. `cam init` creates missing config files (`codex-auto-memory.json` and `.codex-auto-memory.local.json`), adds the latter to `.gitignore` and excludes the session directory locally in Git. The `--force` flag overwrites existing settings. Run `cam memory` to check the effective storage paths.
+3. `cam memory --print-startup` · This previews only the durable memory block. Look for selected `Highlights` under `Startup memory`. The preview rebuilds existing `MEMORY.md` indexes in memory without writing them to disk. When editing topic files by hand, preserve the entry format and preview again.
 
-- [Project landing page (English)](../README.en.md)
-- [English docs hub](./README.en.md)
-- [Architecture (English)](./architecture.en.md)
+### Configuration warning
 
-### Maintainers and implementers
+After initialization, `cam memory` may report `Ignored session continuity local settings`. The tool ignores continuity settings in shared project config. Automatic loading and saving of session summaries are off by default. Durable memory still works. To enable either option, set `sessionContinuityAutoLoad` or `sessionContinuityAutoSave` to `true` in `.codex-auto-memory.local.json`, then check `cam session status`.
 
-- [Session continuity (English)](./session-continuity.md)
-- [Release checklist (English)](./release-checklist.md)
-- [Dream reviewer contract (Chinese)](./dream-reviewer-contract.md)
-- [Native migration (English)](./native-migration.en.md)
+### Review syncs and archive the example
 
-### Other language entry points
+Use `cam memory --recent` to review recent syncs. The command below archives every matching active project entry. Omitting `--archive` deletes them. A search with no active matches can still return archived entries.
 
-- [简体中文 landing page](../README.md)
-- [繁體中文 landing page](../README.zh-TW.md)
-- [日本語 landing page](../README.ja.md)
-- [简体中文 docs hub](./README.md)
-- [繁體中文 docs hub](./README.zh-TW.md)
-- [日本語 docs hub](./README.ja.md)
+```bash
+cam forget camdemo --scope project --archive
+```
 
-## Document index
+## Other installation options
 
-| Document | Purpose | Language availability |
-| :-- | :-- | :-- |
-| [architecture](./architecture.en.md) | current architecture, runtime path, and storage boundaries | English / [中文](./architecture.md) |
-| [integration-strategy](./integration-strategy.md) | why the repo expands from a wrapper-first path to an integration-aware direction | 中文 |
-| [host-surfaces](./host-surfaces.md) | Codex and non-Codex host boundaries, default routes, and manual-only scope | 中文 |
-| [session-continuity](./session-continuity.md) | continuity-layer design and reviewer surface | English |
-| [dream-reviewer-contract](./dream-reviewer-contract.md) | dream reviewer lane and closeout contract | 中文 |
-| [release-checklist](./release-checklist.md) | release-time verification and docs sync checks | English |
-| [native-migration](./native-migration.en.md) | when to re-evaluate native memory or hooks as the primary path | English / [中文](./native-migration.md) |
+### GitHub Release tarball
 
-## Community entry points
+Pick a [GitHub release](https://github.com/Boulea7/Codex-Auto-Memory/releases) and replace every `<version>` below with its version number without the leading `v`.
 
-- [SUPPORT.md](../SUPPORT.md)
-- [SECURITY.md](../SECURITY.md)
-- [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md)
-- [Issue Chooser](https://github.com/Boulea7/Codex-Auto-Memory/issues/new/choose)
+```bash
+curl -fLO https://github.com/Boulea7/Codex-Auto-Memory/releases/download/v<version>/codex-auto-memory-<version>.tgz
+```
 
-## Language notes
+To install the download or build from source, see [Other installation options in the README](../README.en.md).
 
-- The repository now has five localized landing pages.
-- The docs hub also has five entry pages.
-- Detailed design docs are not yet fully translated, so each row in the index shows the current language availability.
-- If you only need a reading order, start with the section above.
+<details>
+<summary>Ask Claude Code, OpenCode or Codex to install it</summary>
+
+```text
+Install codex-auto-memory with npm install --global codex-auto-memory.
+If unavailable, follow the GitHub Release tarball instructions in the project README.
+Verify with cam --version. Check whether this repository is initialized.
+Run cam init only if needed. Do not overwrite existing configuration or
+change unrelated files. Report the commands you ran and the results.
+```
+
+</details>
+
+## Technical guides
+
+| Task | Language |
+| --- | --- |
+| Find code, tests and docs | [English](../CONTRIBUTING.md#repository-map) |
+| Trace startup and locate stored files | [中文](./architecture.md) · [English](./architecture.en.md) |
+| Compare host integrations | [中文](./host-surfaces.md) |
+| Understand integration choices | [中文](./integration-strategy.md) |
+| Check how session summaries are saved and refreshed | [English](./session-continuity.md) |
+| Review Dream output | [中文](./dream-reviewer-contract.md) |
+| Evaluate a move to native Codex memory | [中文](./native-migration.md) · [English](./native-migration.en.md) |
+| Verify a release | [English](./release-checklist.md) |
+
+[Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md) · [Issue Chooser](https://github.com/Boulea7/Codex-Auto-Memory/issues/new/choose) · [SUPPORT.md](../SUPPORT.md) · [SECURITY.md](../SECURITY.md) · [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) · [Apache-2.0](../LICENSE)
