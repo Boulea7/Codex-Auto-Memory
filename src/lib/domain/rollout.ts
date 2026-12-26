@@ -1,13 +1,9 @@
 import { createReadStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import os from "node:os";
+import { resolveCodexHome } from "../util/codex-home.js";
 import type { ProjectContext, RolloutEvidence, RolloutMeta, RolloutToolCall } from "../types.js";
-
-interface JsonLine {
-  type: string;
-  payload?: Record<string, unknown>;
-}
+import { parseRolloutLine, readToolOutput, RolloutMessages } from "./rollout-messages.js";
 
 interface ParsedSessionMeta {
   sessionId: string;
@@ -77,7 +73,7 @@ async function collectRolloutFiles(rootDir: string): Promise<string[]> {
 export async function listRolloutFiles(): Promise<string[]> {
   const sessionsDir = process.env.CAM_CODEX_SESSIONS_DIR
     ? path.resolve(process.env.CAM_CODEX_SESSIONS_DIR)
-    : path.join(os.homedir(), ".codex", "sessions");
+    : path.join(resolveCodexHome(), "sessions");
   return (await collectRolloutFiles(sessionsDir)).sort((left, right) => left.localeCompare(right));
 }
 
@@ -117,8 +113,13 @@ function sessionMetaRecord(
   return nested && typeof nested === "object" ? (nested as Record<string, unknown>) : undefined;
 }
 
-function isSubagentSource(value: unknown): boolean {
-  return Boolean(value && typeof value === "object" && "subagent" in (value as Record<string, unknown>));
+function isNonRootSource(source: unknown, threadSource: unknown): boolean {
+  return (
+    (source !== null && typeof source === "object" && ("subagent" in source || "internal" in source)) ||
+    threadSource === "subagent" ||
+    threadSource === "guardian_review" ||
+    threadSource === "memory_consolidation"
+  );
 }
 
 function parseSessionMeta(payload: Record<string, unknown>): ParsedSessionMeta | null {
@@ -133,6 +134,7 @@ function parseSessionMeta(payload: Record<string, unknown>): ParsedSessionMeta |
   const forkedFromValue =
     payload.forked_from_id ?? nestedRecord?.forked_from_id;
   const sourceValue = payload.source ?? nestedRecord?.source;
+  const threadSource = payload.thread_source ?? nestedRecord?.thread_source;
   const forkedFromSessionId =
     typeof forkedFromValue === "string" && forkedFromValue.length > 0
       ? forkedFromValue
@@ -142,7 +144,7 @@ function parseSessionMeta(payload: Record<string, unknown>): ParsedSessionMeta |
     sessionId,
     createdAt,
     cwd,
-    isSubagent: Boolean(forkedFromSessionId) || isSubagentSource(sourceValue),
+    isSubagent: Boolean(forkedFromSessionId) || isNonRootSource(sourceValue, threadSource),
     forkedFromSessionId
   };
 }
@@ -197,13 +199,9 @@ async function sortRolloutsByCreatedAtThenMtime(metas: RolloutMeta[]): Promise<R
 
 export async function readRolloutMeta(filePath: string): Promise<RolloutMeta | null> {
   for await (const line of readRolloutLines(filePath)) {
-    let item: JsonLine;
-    try {
-      item = JSON.parse(line) as JsonLine;
-    } catch {
-      continue;
-    }
-    const payload = item.payload ?? {};
+    const item = parseRolloutLine(line);
+    if (!item) continue;
+    const { payload } = item;
     if (item.type !== "session_meta") {
       continue;
     }
@@ -324,10 +322,12 @@ export async function findLatestProjectRollout(
 }
 
 export async function parseRolloutEvidence(filePath: string): Promise<RolloutEvidence | null> {
-  const callOutputs = new Map<string, string>();
+  type Pending = { remaining: number; call?: RolloutToolCall };
+  const pendingCalls = new Map<string, Map<string | undefined, Pending>>();
+  const callTurns = new WeakMap<RolloutToolCall, string>();
+  const requireTurn = new Set<string>();
   const toolCalls: RolloutToolCall[] = [];
-  const userMessages: string[] = [];
-  const agentMessages: string[] = [];
+  const messages = new RolloutMessages();
   let sessionId = "";
   let createdAt = "";
   let cwd = "";
@@ -336,13 +336,9 @@ export async function parseRolloutEvidence(filePath: string): Promise<RolloutEvi
   let seenPrimaryMeta = false;
 
   for await (const line of readRolloutLines(filePath)) {
-    let item: JsonLine;
-    try {
-      item = JSON.parse(line) as JsonLine;
-    } catch {
-      continue;
-    }
-    const payload = item.payload ?? {};
+    const item = parseRolloutLine(line);
+    if (!item) continue;
+    const { payload } = item;
     if (item.type === "session_meta") {
       if (seenPrimaryMeta) {
         continue;
@@ -362,43 +358,84 @@ export async function parseRolloutEvidence(filePath: string): Promise<RolloutEvi
       continue;
     }
 
-    if (item.type === "event_msg" && payload.type === "user_message") {
-      userMessages.push(String(payload.message ?? ""));
-      continue;
-    }
-
-    if (item.type === "event_msg" && payload.type === "agent_message") {
-      agentMessages.push(String(payload.message ?? ""));
-      continue;
-    }
-
-    if (item.type === "response_item" && payload.type === "function_call") {
-      const callId = typeof payload.call_id === "string" ? payload.call_id : undefined;
-      const call = {
-        callId,
-        name: String(payload.name ?? ""),
-        arguments: String(payload.arguments ?? "")
-      };
-      toolCalls.push(call);
-      if (callId) {
-        callOutputs.set(callId, "");
+    if (item.type === "event_msg") {
+      if (payload.type === "thread_rolled_back") {
+        const keep = messages.rollback(payload.num_turns, toolCalls.length);
+        if (keep === null) return null;
+        while (toolCalls.length > keep) {
+          const removed = toolCalls.pop();
+          if (!removed?.callId) continue;
+          const turns = pendingCalls.get(removed.callId);
+          if (!turns) continue;
+          turns.delete(callTurns.get(removed));
+          if (turns.size === 0) {
+            pendingCalls.delete(removed.callId);
+            requireTurn.delete(removed.callId);
+          } else {
+            requireTurn.add(removed.callId);
+          }
+        }
+      } else {
+        messages.add(payload, sessionId, toolCalls.length);
       }
       continue;
     }
 
-    if (item.type === "response_item" && payload.type === "function_call_output") {
-      const callId = String(payload.call_id ?? "");
-      const output = String(payload.output ?? "");
-      callOutputs.set(callId, output);
+    if (
+      item.type === "compacted" ||
+      item.type === "inter_agent_communication" ||
+      item.type === "inter_agent_communication_metadata" ||
+      (item.type === "response_item" && payload.type === "agent_message")
+    ) {
+      messages.markAmbiguousBoundary();
+      continue;
+    }
+
+    if (item.type !== "response_item") continue;
+    const metadata = payload.internal_chat_message_metadata_passthrough;
+    const turnId = metadata && typeof metadata === "object" && "turn_id" in metadata &&
+      typeof metadata.turn_id === "string" ? metadata.turn_id : undefined;
+    if (messages.isRemovedTurn(turnId)) continue;
+    const callId = typeof payload.call_id === "string" ? payload.call_id : undefined;
+    if (payload.type === "function_call") {
+      const call = {
+        callId,
+        name: String(payload.name ?? ""),
+        arguments: String(payload.arguments ?? ""),
+        output: callId ? "" : undefined
+      };
+      toolCalls.push(call);
+      if (!callId) continue;
+      const owner = turnId ?? messages.currentTurnId;
+      if (owner) callTurns.set(call, owner);
+      const turns = pendingCalls.get(callId) ?? new Map<string | undefined, Pending>();
+      const pending = turns.get(owner);
+      // Overlapping calls in one turn have no reliable output identity.
+      // Consume their results without pairing them, then allow reuse.
+      turns.set(owner, pending ? { remaining: pending.remaining + 1 } : { remaining: 1, call });
+      if (turns.size > 1) requireTurn.add(callId);
+      pendingCalls.set(callId, turns);
+    } else if (payload.type === "function_call_output" && callId) {
+      const turns = pendingCalls.get(callId);
+      if (!turns) continue;
+      // Only an explicit turn can disambiguate an older unfinished call.
+      if (!turnId && requireTurn.has(callId)) continue;
+      const owner = !requireTurn.has(callId) && turns.has(undefined)
+        ? undefined
+        : turnId ?? turns.keys().next().value;
+      const pending = turns.get(owner);
+      if (!pending) continue;
+      if (pending.call) pending.call.output = readToolOutput(payload.output);
+      if (--pending.remaining === 0) turns.delete(owner);
+      if (!turns.size) {
+        pendingCalls.delete(callId);
+        requireTurn.delete(callId);
+      }
     }
   }
 
-  const stitchedToolCalls = toolCalls.map((call) => ({
-    ...call,
-    output: call.callId ? callOutputs.get(call.callId) : undefined
-  }));
-
-  if (!sessionId || !cwd) {
+  const transcript = messages.result();
+  if (!sessionId || !cwd || !transcript) {
     return null;
   }
 
@@ -406,9 +443,8 @@ export async function parseRolloutEvidence(filePath: string): Promise<RolloutEvi
     sessionId,
     createdAt,
     cwd,
-    userMessages,
-    agentMessages,
-    toolCalls: stitchedToolCalls,
+    ...transcript,
+    toolCalls,
     rolloutPath: filePath,
     provenanceKind: isSubagent ? "subagent" : "primary",
     isSubagent,

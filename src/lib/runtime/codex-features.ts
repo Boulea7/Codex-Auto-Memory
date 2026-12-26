@@ -40,7 +40,10 @@ export function buildNativeReadinessReport(
   features: ParsedCodexFeature[]
 ): NativeReadinessReport {
   const memories = features.find((feature) => feature.name === "memories") ?? null;
-  const hooks = features.find((feature) => feature.name === "codex_hooks") ?? null;
+  const hooks =
+    features.find((feature) => feature.name === "hooks") ??
+    features.find((feature) => feature.name === "codex_hooks") ??
+    null;
   const appServer =
     features.find((feature) => feature.name === "tui") ??
     features.find((feature) => feature.name === "tui_app_server") ??
@@ -60,7 +63,7 @@ export function buildNativeReadinessReport(
       memories,
       hooks,
       appServer,
-      summary: "Native feature flags are enabled, but migration should still wait for stable public docs and deterministic behavior."
+      summary: "Native feature flags are enabled. Verify lifecycle and storage compatibility before migrating."
     };
   }
 
@@ -68,6 +71,6 @@ export function buildNativeReadinessReport(
     memories,
     hooks,
     appServer,
-    summary: "Companion mode remains the primary path. Native migration should stay disabled until memories and codex_hooks are both stable and publicly documented."
+    summary: "Companion mode remains the primary path. The detected features do not confirm that both native memories and hooks are enabled."
   };
 }

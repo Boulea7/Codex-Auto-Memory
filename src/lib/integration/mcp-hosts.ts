@@ -1,6 +1,7 @@
 import os from "node:os";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { resolveCodexHome } from "../util/codex-home.js";
 
 export type McpHost = "codex" | "claude" | "gemini" | "generic";
 export type McpDoctorHostSelection = McpHost | "all";
@@ -52,9 +53,8 @@ const HOST_DEFINITIONS: Record<McpHost, McpHostDefinition> = {
     snippetFormat: "toml",
     pinning: "cwd-field",
     projectConfigRelativePath: path.join(".codex", "config.toml"),
-    userConfigHomeRelativePath: path.join(".codex", "config.toml"),
     notes: [
-      "Paste this into a project-scoped .codex/config.toml file. ~/.codex/config.toml also works if you want the same server across repositories.",
+      "Paste this into a project-scoped .codex/config.toml file. The user config at $CODEX_HOME/config.toml (default ~/.codex/config.toml) also works if you want the same server across repositories.",
       "This MCP surface only exposes search_memories, timeline_memories, and get_memory_details."
     ]
   },
@@ -213,6 +213,9 @@ export function resolveMcpHostUserConfigPath(
   host: McpHost,
   homeDir = os.homedir()
 ): string | null {
+  if (host === "codex") {
+    return path.join(resolveCodexHome(homeDir), "config.toml");
+  }
   const relativePath = getMcpHostDefinition(host).userConfigHomeRelativePath;
   return relativePath ? path.join(homeDir, relativePath) : null;
 }

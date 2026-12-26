@@ -4,6 +4,7 @@ import path from "node:path";
 import { APP_ID } from "../constants.js";
 import type { MemoryEntry, MemoryOperation, RolloutEvidence } from "../types.js";
 import type { MemoryExtractorAdapter } from "../runtime/contracts.js";
+import { codexChildEnv } from "../util/codex-home.js";
 import { runCommandCapture } from "../util/process.js";
 import { buildExtractorPrompt } from "./prompt.js";
 
@@ -19,6 +20,7 @@ export class CodexExtractor implements MemoryExtractorAdapter {
     evidence: RolloutEvidence,
     existingEntries: MemoryEntry[]
   ): Promise<MemoryOperation[] | null> {
+    const env = codexChildEnv();
     const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), `${APP_ID}-`));
     const outputPath = path.join(tempDir, "memory-ops.json");
     const prompt = buildExtractorPrompt(evidence, existingEntries);
@@ -36,7 +38,7 @@ export class CodexExtractor implements MemoryExtractorAdapter {
       "-"
     ];
 
-    const result = runCommandCapture(this.codexBinary, args, evidence.cwd, process.env, prompt);
+    const result = runCommandCapture(this.codexBinary, args, evidence.cwd, env, prompt);
     if (result.exitCode !== 0) {
       await fs.rm(tempDir, { recursive: true, force: true });
       return null;

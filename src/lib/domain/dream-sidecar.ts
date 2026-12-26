@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { RuntimeContext } from "../runtime/runtime-context.js";
 import type {
+  RolloutEvidence,
   DreamContinuityLayer,
   DreamPromotionCandidate,
   DreamRelevantMemoryRef,
@@ -256,6 +257,13 @@ export async function buildDreamSnapshot(
     throw new Error(`Could not parse rollout evidence from ${options.rolloutPath}.`);
   }
 
+  return buildDreamSnapshotFromEvidence(options, evidence);
+}
+
+async function buildDreamSnapshotFromEvidence(
+  options: BuildDreamSnapshotOptions,
+  evidence: RolloutEvidence
+): Promise<DreamSidecarSnapshot> {
   const existingState = {
     project: await options.runtime.sessionContinuityStore.readState("project"),
     projectLocal: await options.runtime.sessionContinuityStore.readState("project-local")
@@ -546,10 +554,17 @@ export async function ensureDreamSidecarFresh(
     return inspection;
   }
 
-  const snapshot = await buildDreamSnapshot({
-    runtime,
-    rolloutPath: latestPrimaryRollout
-  });
+  const evidence = await parseRolloutEvidence(latestPrimaryRollout);
+  if (!evidence) {
+    // A rollback can leave no usable input. Keep disk snapshots for review,
+    // but do not inject references from an older rollout into this startup.
+    return { ...inspection, projectSnapshot: null, projectLocalSnapshot: null };
+  }
+
+  const snapshot = await buildDreamSnapshotFromEvidence(
+    { runtime, rolloutPath: latestPrimaryRollout },
+    evidence
+  );
   const persisted = await persistDreamSnapshot({
     runtime,
     snapshot,
