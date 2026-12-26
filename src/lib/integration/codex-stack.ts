@@ -409,10 +409,10 @@ export function buildExperimentalCodexHooksGuidance(): ExperimentalCodexHooksGui
     snippetFormat: "toml",
     snippet: "codex_hooks = true",
     notes: [
-      "Experimental: the public Codex hooks page labels hooks as Experimental.",
-      "Under development: the Codex config docs still label the `codex_hooks` feature flag as Under development.",
-      "Paste this line inside an existing [features] table, or create that table once if it does not exist yet.",
-      "Keep this as an explicit opt-in route. Do not treat it as the default or stable path for Codex Auto Memory.",
+      "Experimental CAM integration. The snippet is for older hosts that report only `codex_hooks` in `codex features list`.",
+      "Current Codex uses `hooks` and enables it by default. Keep explicit false settings and never add both keys.",
+      "On older hosts showing Under development, place the optional line inside an existing [features] table only if the key is absent.",
+      "If the feature is missing or unsupported, skip the snippet. Review hook definitions with /hooks where available.",
       LOCAL_BRIDGE_BUNDLE_NOTE
     ],
     docs: [

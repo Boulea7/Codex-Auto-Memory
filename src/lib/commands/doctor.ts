@@ -280,7 +280,7 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<string> {
     "",
     "Native memory/hooks readiness:",
     `- memories: ${readiness.memories ? `${readiness.memories.stage}/${readiness.memories.enabled}` : "missing"}`,
-    `- codex_hooks: ${readiness.hooks ? `${readiness.hooks.stage}/${readiness.hooks.enabled}` : "missing"}`,
+    `- ${readiness.hooks?.name ?? "codex_hooks"}: ${readiness.hooks ? `${readiness.hooks.stage}/${readiness.hooks.enabled}` : "missing"}`,
     `- summary: ${readiness.summary}`,
     "",
     "Host/UI signals:",
