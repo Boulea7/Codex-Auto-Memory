@@ -2,7 +2,7 @@
 
 [代码与测试索引](../CONTRIBUTING.md#find-the-implementation-and-tests)
 
-包装器负责启动注入和会话结束后的同步。hook / skill / MCP 让代理在工作中按需查阅同一套 Markdown 记忆。接入不同客户端时，保留统一的检索与审计行为，宿主配置各自处理。Claude、Gemini 和通用客户端采用手动接入（manual-only），详见[宿主支持](./host-surfaces.md)。
+使用[兼容的 Codex CLI](./native-migration.md) 时，包装器负责启动注入和会话结束后的同步。hook / skill / MCP 让代理在工作中按需查阅同一套 Markdown 记忆。接入不同客户端时，保留统一的检索与审计行为，宿主配置各自处理。Claude、Gemini 和通用客户端采用手动接入（manual-only），详见[宿主支持](./host-surfaces.md)。
 
 ## 代理何时读取什么
 
@@ -31,5 +31,5 @@
 ## 扩展约束
 
 - 新索引要能从 Markdown 等本地记录重建。自动化仍须保留纠错、去重、归档、审计和显式恢复路径。
-- 如需评估原生 hooks，先读[迁移条件](./native-migration.md)。`cam mcp print-config --host codex` 的实验性提示中，`codex_hooks = true` 应放入已有的 `[features]` 表，避免重复定义 TOML 表。是否可用需按本机版本验证。
+- `cam mcp print-config --host codex` 可能显示旧示例 `codex_hooks = true`。先用 `codex features list` 核对本机的 `hooks` 状态，保留已有设置。只读 MCP 检索无需启用原生 hooks。
 - 若未来另建跨宿主核心，优先共享记忆语义。宿主事件、插件格式和安装权限留给各自适配器。

@@ -23,7 +23,7 @@ flowchart TD
 
 ## Startup
 
-The wrapper composes these blocks in order. The two previews show individual blocks. Neither includes the entire wrapper input.
+The wrapper assembles these blocks in order. Each preview shows one block. Starting a session also requires [Codex CLI support for the wrapper arguments](./native-migration.en.md).
 
 | Block | When included | Inspect |
 | --- | --- | --- |

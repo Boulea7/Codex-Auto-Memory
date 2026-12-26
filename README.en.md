@@ -2,7 +2,7 @@
 
 [简体中文](./README.md) · [繁體中文](./README.zh-TW.md) · [English](./README.en.md) · [日本語](./README.ja.md) · [Русский](./README.ru.md)
 
-Codex Auto Memory carries project conventions, preferences and decisions into new Codex sessions. It stores notes locally in Markdown topic files so you can preview the durable memory included at startup.
+Codex Auto Memory stores project conventions, preferences and decisions in local Markdown topic files. Search and preview them across sessions.
 
 ## Install and try it
 
@@ -17,7 +17,9 @@ cam recall search camdemo --scope project
 cam memory --print-startup
 ```
 
-Look for `camdemo` in both the search results and the startup preview. With the Codex CLI configured, start a session with `cam run`. By default, the wrapper calls Codex to extract memories from the session log on exit. Keep sensitive data out of the log. Use `cam session status` to check optional session continuity settings.
+Check for `camdemo` in both results and preview. Use `cam session status` to inspect continuity settings.
+
+`cam run` requires a [compatible Codex CLI](./docs/native-migration.en.md). If Codex rejects `base_instructions`, the session cannot start. Manual search still works. The default extractor calls Codex with session data. Keep secrets out of logs.
 
 [Documentation hub (English)](./docs/README.en.md) · [Repository map](./CONTRIBUTING.md#repository-map) · [Changelog](./CHANGELOG.md)
 

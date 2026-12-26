@@ -2,7 +2,7 @@
 
 [简体中文](./README.md) · [繁體中文](./README.zh-TW.md) · [English](./README.en.md) · [日本語](./README.ja.md) · [Русский](./README.ru.md)
 
-Codex Auto Memory 让 Codex 在新会话里沿用项目约定、偏好和决策。记忆保存在本地 Markdown 主题文件中，启动前可以预览长期记忆部分。
+Codex Auto Memory 把项目约定、偏好和决策保存在本地 Markdown 主题文件里，方便跨会话检索和预览。
 
 ## 安装与试用
 
@@ -17,7 +17,9 @@ cam recall search camdemo --scope project
 cam memory --print-startup
 ```
 
-确认搜索结果和启动预览中都有 `camdemo`。配置好 Codex CLI 后，用 `cam run` 启动会话。结束时默认会调用 Codex 从会话记录中提取记忆，请勿记录敏感信息。用 `cam session status` 查看可选的会话衔接设置。
+确认搜索结果和预览中都有 `camdemo`。用 `cam session status` 查看会话衔接设置。
+
+`cam run` 需要[兼容的 Codex CLI](./docs/native-migration.md)。如果 Codex 拒绝 `base_instructions`，会话无法启动，仍可手动检索。默认提取器会调用 Codex 处理会话记录，请勿记录敏感信息。
 
 [文档中心（简体中文）](./docs/README.md) · [代码索引](./CONTRIBUTING.md#repository-map) · [更新记录](./CHANGELOG.md)
 

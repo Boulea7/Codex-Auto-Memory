@@ -2,7 +2,7 @@
 
 [简体中文](./README.md) · [繁體中文](./README.zh-TW.md) · [English](./README.en.md) · [日本語](./README.ja.md) · [Русский](./README.ru.md)
 
-Codex Auto Memory は、プロジェクトの規約や好み、決定事項を次の Codex セッションに引き継ぎます。記憶はローカルのトピック別 Markdown ファイルに保存され、起動時に渡す長期記憶を事前に確認できます。
+Codex Auto Memory はプロジェクトの規約、好み、決定事項をローカルのトピック別 Markdown ファイルに保存します。別のセッションでも検索やプレビューができます。
 
 ## インストールと動作確認
 
@@ -17,7 +17,9 @@ cam recall search camdemo --scope project
 cam memory --print-startup
 ```
 
-検索結果と起動時のプレビューの両方に `camdemo` が表示されることを確認します。Codex CLI を設定してから `cam run` でセッションを開始してください。既定では終了時に Codex を呼び出し、ログから記憶を抽出します。機密情報は記録しないでください。任意のセッション引き継ぎ設定は `cam session status` で確認できます。
+検索結果とプレビューの両方に `camdemo` が表示されることを確認します。`cam session status` で引き継ぎ設定を確認できます。
+
+`cam run` には[対応する Codex CLI（英語）](./docs/native-migration.en.md) が必要です。Codex が `base_instructions` を拒否するとセッションは開始できませんが、手動検索は使えます。既定の抽出処理では Codex にセッションの記録を渡すため、機密情報を含めないでください。
 
 [ドキュメントハブ（日本語）](./docs/README.ja.md) · [コード索引](./CONTRIBUTING.md#repository-map) · [変更履歴](./CHANGELOG.md)
 
