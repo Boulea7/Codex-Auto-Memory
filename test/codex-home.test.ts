@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listRolloutFiles } from "../src/lib/domain/rollout.js";
 import { inspectMcpDoctor } from "../src/lib/integration/mcp-doctor.js";
 import { readCodexBaseInstructions } from "../src/lib/runtime/codex-config.js";
-import { resolveCodexHome } from "../src/lib/util/codex-home.js";
+import { CodexExtractor } from "../src/lib/extractor/codex-extractor.js";
+import * as processes from "../src/lib/util/process.js";
+import { codexChildEnv, resolveCodexHome } from "../src/lib/util/codex-home.js";
 
 let home: string;
 let project: string;
@@ -77,6 +79,33 @@ describe("Codex runtime profile", () => {
     expect(resolveCodexHome()).toBe(project);
     vi.stubEnv("CODEX_HOME", " " + project);
     expect(() => resolveCodexHome()).toThrow("CODEX_HOME");
+  });
+
+  it("keeps a relative profile anchored to CAM when extracting in another directory", async () => {
+    vi.stubEnv("CODEX_HOME", ".");
+    const expected = await fs.realpath(process.cwd());
+    const capture = processes.runCommandCapture;
+    const probe = 'process.stdout.write(require("fs").realpathSync.native(process.env.CODEX_HOME))';
+    const child = vi.spyOn(processes, "runCommandCapture").mockImplementation((_cmd, _args, cwd, env) =>
+      capture(process.execPath, ["-e", probe], cwd, env)
+    );
+    try {
+      await new CodexExtractor("fake-codex", "schema").extract({
+        sessionId: "fixture", createdAt: "", cwd: project, rolloutPath: "fixture.jsonl",
+        userMessages: [], agentMessages: [], toolCalls: []
+      }, []);
+      expect(child.mock.results[0]?.value).toMatchObject({ exitCode: 0, stdout: expected });
+      expect(process.env.CODEX_HOME).toBe(".");
+    } finally {
+      child.mockRestore();
+    }
+  });
+
+  it("leaves unset, empty and absolute child profiles unchanged", () => {
+    for (const configured of [undefined, "", project]) {
+      vi.stubEnv("CODEX_HOME", configured);
+      expect(codexChildEnv().CODEX_HOME).toBe(configured);
+    }
   });
 
   it("rejects missing and non-directory profiles without reading the default account", async () => {

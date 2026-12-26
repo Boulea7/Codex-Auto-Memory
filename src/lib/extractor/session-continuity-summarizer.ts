@@ -13,6 +13,7 @@ import type {
   SessionContinuityLayerSummary,
   SessionContinuitySummary
 } from "../types.js";
+import { codexChildEnv } from "../util/codex-home.js";
 import { runCommandCapture } from "../util/process.js";
 import { trimText } from "../util/text.js";
 import { sanitizeSessionContinuityLayerSummary } from "../domain/session-continuity.js";
@@ -426,6 +427,7 @@ export class SessionContinuitySummarizer {
     existingState?: ExistingSessionContinuityState,
     buckets = collectSessionContinuityEvidenceBuckets(evidence)
   ): Promise<CodexAttemptResult> {
+    const env = codexChildEnv();
     const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), `${APP_ID}-session-`));
     const outputPath = path.join(tempDir, "session-continuity.json");
     const prompt = buildSessionContinuityPrompt(evidence, existingState, buckets);
@@ -443,7 +445,7 @@ export class SessionContinuitySummarizer {
       "-"
     ];
 
-    const result = runCommandCapture(this.config.codexBinary, args, evidence.cwd, process.env, prompt);
+    const result = runCommandCapture(this.config.codexBinary, args, evidence.cwd, env, prompt);
     if (result.exitCode !== 0) {
       await fs.rm(tempDir, { recursive: true, force: true });
       return {

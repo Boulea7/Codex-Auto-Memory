@@ -20,3 +20,11 @@ export function resolveCodexHome(homeDir = os.homedir()): string {
     throw new Error("Invalid CODEX_HOME. Use an absolute path to an existing directory.", { cause });
   }
 }
+
+// Codex resolves a relative home against its own working directory, which
+// may be the rollout's directory rather than the one CAM was launched in.
+export function codexChildEnv(): NodeJS.ProcessEnv {
+  const configured = process.env.CODEX_HOME;
+  if (!configured || path.isAbsolute(configured)) return process.env;
+  return { ...process.env, CODEX_HOME: resolveCodexHome() };
+}

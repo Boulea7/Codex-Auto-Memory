@@ -10,6 +10,7 @@ import { compileSessionContinuity } from "../domain/session-continuity.js";
 import { buildSessionResumeContext } from "../domain/resume-context.js";
 import { readCodexBaseInstructions } from "../runtime/codex-config.js";
 import { buildRuntimeContext } from "../runtime/runtime-context.js";
+import { codexChildEnv } from "../util/codex-home.js";
 import { runCommand } from "../util/process.js";
 import { RolloutSessionSource } from "../runtime/rollout-session-source.js";
 import { WrapperRuntimeInjector } from "../runtime/wrapper-injector.js";
@@ -185,7 +186,8 @@ export async function runWrappedCodex(
   const exitCode = await runCommand(
     runtime.loadedConfig.config.codexBinary,
     args,
-    cwd
+    cwd,
+    codexChildEnv()
   );
   const endedAtMs = Date.now();
 

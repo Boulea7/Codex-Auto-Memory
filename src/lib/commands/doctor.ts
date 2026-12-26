@@ -1,3 +1,4 @@
+import { codexChildEnv } from "../util/codex-home.js";
 import { runCommandCapture } from "../util/process.js";
 import {
   sanitizeKnownPathsInText,
@@ -110,7 +111,8 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<string> {
   const featureResult = runCommandCapture(
     runtime.loadedConfig.config.codexBinary,
     ["features", "list"],
-    runtime.project.cwd
+    runtime.project.cwd,
+    codexChildEnv()
   );
   const parsedFeatures =
     featureResult.exitCode === 0 ? parseCodexFeatures(featureResult.stdout) : [];
