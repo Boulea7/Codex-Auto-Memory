@@ -1,5 +1,5 @@
 import { buildRuntimeContext } from "../runtime/runtime-context.js";
-import { listRolloutFiles, matchesProjectContext, parseRolloutEvidence } from "../domain/rollout.js";
+import { listRolloutFiles, matchesProjectContext, readRolloutMeta } from "../domain/rollout.js";
 
 interface SyncOptions {
   cwd?: string;
@@ -14,12 +14,12 @@ export async function runSync(options: SyncOptions = {}): Promise<string> {
   if (!rolloutPath) {
     const rollouts = (await listRolloutFiles()).sort().reverse();
     for (const candidate of rollouts) {
-      const evidence = await parseRolloutEvidence(candidate);
-      if (!evidence) {
+      const meta = await readRolloutMeta(candidate);
+      if (!meta) {
         continue;
       }
 
-      if (matchesProjectContext(evidence, runtime.project)) {
+      if (matchesProjectContext(meta, runtime.project)) {
         rolloutPath = candidate;
         break;
       }
