@@ -6,7 +6,7 @@ Dream 把会话摘要、相关记忆和待审候选保存在独立 JSON 文件�
 
 ## 查看线索
 
-- `cam dream build` 显式写入快照和相关审计记录，无需开启自动构建，`cam dream inspect` 只读查看。
+- `cam dream build` 手动写入快照和审计记录，无需开启自动构建。要用 `cam dream inspect` 只读查看快照，请将 `dreamSidecarEnabled` 设为 `true`，否则即使已有快照也会显示 `disabled`。
 - `cam memory --json` 包含 `instructionLayer`、`loadReasons`、`startupBudgetLedger` 和 `dreamSidecar`。
 - `cam session status --json` 和 `cam session load --json` 提供 `resumeContext` 和 `dreamSidecar`。
 - `cam recall search pnpm --json` 的 `querySurfacing` 提供 `suggestedDreamRefs`、`suggestedInstructionFiles` 和 `suggestedTeamEntries`。
@@ -38,7 +38,7 @@ Dream 把会话摘要、相关记忆和待审候选保存在独立 JSON 文件�
 
 Dream 不直接改写指令文件。用 `promote-prep` 或 `promote` 的 `--target-file` 在仓库已发现的指令文件中指定目标。该选择不改变默认排序。检查 `selectedTarget`、`rankedTargets`、`guidanceBlock` 和 `patchPreview`，再按 `artifactPath`、`manualWorkflow` 和 `applyReadiness` 核对本地文件、摘要和差异。
 
-若候选处于 `manual-apply-pending` 且就绪状态为 `stale` 或 `blocked`，先重新运行 `promote-prep` 和 `promote`。只有就绪状态为 `safe` 时才推荐在人工应用后执行 `verify-apply`。
+候选处于 `manual-apply-pending` 时，若就绪状态为 `stale`，重新运行 `promote-prep` 和 `promote`。若为 `blocked`，先按 `blockedReason` 修复目标文件中重复或不成对的托管区块标记，再运行这两个命令。确认状态为 `safe` 后，人工应用提案并执行 `verify-apply`。
 
 ## 自动构建与只读查询
 

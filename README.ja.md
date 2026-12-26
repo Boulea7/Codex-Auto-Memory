@@ -30,7 +30,13 @@ cam memory --print-startup
 
 `npm install --global ./codex-auto-memory-<version>.tgz`
 
-**ソースからビルド** (pnpm 10.11.0) · `pnpm install && pnpm build && pnpm link --global`
+**ソースからビルド** (pnpm 10.11.0)
+
+```bash
+git clone https://github.com/Boulea7/Codex-Auto-Memory.git
+cd Codex-Auto-Memory
+pnpm install && pnpm build && pnpm link --global
+```
 
 </details>
 

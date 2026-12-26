@@ -23,11 +23,11 @@ Claude、Gemini 和通用客户端只提供配置提示及只读诊断。通用�
 | --- | --- |
 | `cam mcp install --host codex` | 项目配置中的 `codex_auto_memory` 服务项，尽量保留可安全合并的自定义字段 |
 | `cam mcp apply-guidance --host codex` | 仅管理仓库根目录 `AGENTS.md` 中带标记的区块 |
-| `cam integrations install --host codex` | 项目 MCP 配置、本地桥接脚本和技能，保留 `AGENTS.md` 原样 |
-| `cam integrations apply --host codex` | 安装上述三项并管理 `AGENTS.md`。预检发现标记不安全时跳过整套写入 |
+| `cam integrations install --host codex --json` | 项目 MCP 配置、本地桥接脚本和技能，保留 `AGENTS.md` 原样 |
+| `cam integrations apply --host codex --json` | 安装上述三项并管理 `AGENTS.md`。预检发现标记不安全时跳过整套写入 |
 | `cam integrations doctor --host codex` | 只读检查整套配置、检索路径、技能和指引区块 |
 
-如安装中途失败，检查 `rollbackReport`、`rollbackSucceeded` 和各步骤的 `effectiveAction`，再运行 doctor 核实磁盘现状。用户级配置可能已存在，仍需单独确认项目级配置和项目路径。
+请保存安装或应用时的 JSON 输出。若中途失败，检查 `rollbackReport`、`rollbackSucceeded` 和各步骤的 `effectiveAction`。若当时未加 `--json`，请保留报错信息。两种情况下都要运行 `cam integrations doctor --host codex` 核实磁盘现状。用户级配置可能已存在，仍需单独确认项目级配置和项目路径。
 
 ## 如何读诊断
 

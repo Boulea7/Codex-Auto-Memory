@@ -30,7 +30,13 @@ Download the [GitHub Release tarball](https://github.com/Boulea7/Codex-Auto-Memo
 
 `npm install --global ./codex-auto-memory-<version>.tgz`
 
-**Build from source** (pnpm 10.11.0) · `pnpm install && pnpm build && pnpm link --global`
+**Build from source** (pnpm 10.11.0)
+
+```bash
+git clone https://github.com/Boulea7/Codex-Auto-Memory.git
+cd Codex-Auto-Memory
+pnpm install && pnpm build && pnpm link --global
+```
 
 </details>
 
