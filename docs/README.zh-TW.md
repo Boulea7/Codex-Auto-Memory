@@ -7,6 +7,7 @@
 1. [安裝與試用](../README.zh-TW.md) · `cam --version` 應顯示版本號。
 2. `cam init` 會建立缺少的 `codex-auto-memory.json` 和 `.codex-auto-memory.local.json`，將後者加入 `.gitignore`，並在 Git 本機排除清單中加入工作階段目錄。`--force` 會覆寫既有設定。執行 `cam memory` 確認實際儲存路徑。
 3. `cam memory --print-startup` · 只預覽啟動內容中的長期記憶。可在 `Startup memory` 下查看入選的 `Highlights`。預覽時會在記憶體中重建現有的 `MEMORY.md` 索引，不會寫回磁碟。手動編輯主題檔時請保留各筆記錄的格式，改完再預覽。
+4. 在專案目錄中使用 `CAM_WRAPPER_INJECTION=mcp cam run` 為本次啟動開啟[自動傳遞記憶](./native-migration.md)。同樣的前綴適用於 `cam exec`、`cam resume` 和 `cam exec resume`。啟動內容會隨暫時唯讀工具的命名空間說明一起傳送，無須呼叫工具。恢復時歷史紀錄可能仍有舊版本。
 
 ### 設定提示
 

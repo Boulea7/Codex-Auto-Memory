@@ -6,9 +6,27 @@ For this repository, native Codex memory and hooks are still not ready to replac
 
 ## Wrapper compatibility
 
-`cam run`, `cam exec` and `cam resume` pass `-c base_instructions=…` through `src/lib/runtime/wrapper-injector.ts`. Codex CLI 0.179.0 rejects this argument before sending a model request. In 0.180.0, the [top-level field list](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/utils/cli/src/legacy_fields.rs#L8-L33) also omits this key and the [override validator](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/utils/cli/src/config_override.rs#L108-L122) rejects unknown fields.
+By default, `cam run`, `cam exec` and `cam resume` pass `-c base_instructions=…` through `src/lib/runtime/wrapper-injector.ts`. Codex CLI 0.179.0 rejects this argument before sending a model request. In 0.180.0, the [top-level field list](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/utils/cli/src/legacy_fields.rs#L8-L33) also omits this key and the [override validator](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/utils/cli/src/config_override.rs#L108-L122) rejects unknown fields.
 
 If you see `unknown configuration field`, you can still use `cam remember`, `cam recall` and `cam memory --print-startup`, or query a configured read-only MCP server. A successful preview or `--help` check does not establish that the model received any memory.
+
+### Opt in per invocation
+
+Run one of these commands from the target project directory. Repeat the prefix on each launch or resume. Only the exact value `mcp` selects this mode.
+
+```bash
+CAM_WRAPPER_INJECTION=mcp cam run
+CAM_WRAPPER_INJECTION=mcp cam exec "List the project test commands"
+CAM_WRAPPER_INJECTION=mcp cam resume --last
+CAM_WRAPPER_INJECTION=mcp cam exec resume --last "Continue the review"
+```
+
+- Use a local session in the same working directory. Change directories with `cd` first. The wrapper rejects `-C` or `--cd` targeting another directory and rejects `--remote`. Check the directory of the session you select when resuming.
+- Codex must load [static MCP tool namespace descriptions](./architecture.en.md) directly. A temporary read-only `snapshot` tool appears in the tool list. No call is needed. [Strict third-party tool handling](https://github.com/openai/codex/blob/def35dcf1e9d26e96d542cbe87d9db15d088cb6b/codex-rs/core/src/tools/spec_plan_strict_third_party_tests.rs#L8-L32) in Codex 0.179.0 can force deferred loading. Tool policies and model differences can also limit delivery. Successful server startup cannot confirm that the model received or used the full text.
+- The snapshot goes to the model and may include local paths, project memory and optional session summaries. Use this only in trusted projects and review your memory sources first. Codex may store descriptions in developer messages, logs or session history. Earlier snapshots may coexist with the latest one on resume. Unsetting the variable leaves that history intact.
+- The wrapper passes the text through a temporary file. Only metadata such as paths and a digest appear in the added arguments. Normal exit cleans up the file. Forced termination can leave a copy. A blank snapshot adds no server. A description exceeding 512 KiB after framing and JSON escaping fails before launch. The server checks the working directory and file digest. Failures never trigger an automatic switch or a second run.
+
+In tests against a local mock endpoint, Codex CLI 0.179.0 and 0.180.0 sent the latest snapshot and kept existing MCP tools in all four cases above. On resume, requests for `gpt-5.5` carried only the latest snapshot. Requests for `gpt-6.3-astra` also carried the earlier snapshot and a notice that the old tool was unavailable. CAM uses a fresh random server name to avoid overwriting existing configuration. Repeated resumes can accumulate duplicate content and extra tool metadata. Interactive tests used `--no-daemon`. Shared daemons, other versions and live model behavior remain unverified.
 
 ## Native features and CAM settings
 

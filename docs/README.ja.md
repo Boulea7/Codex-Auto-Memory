@@ -7,6 +7,7 @@
 1. [インストールと動作確認](../README.ja.md) · `cam --version` でバージョンを確認します。
 2. `cam init` は `codex-auto-memory.json` と `.codex-auto-memory.local.json` がなければ作成し、後者を `.gitignore` に追加します。セッション用ディレクトリは Git のローカル除外リストに追加されます。`--force` を付けると既存の設定を上書きします。実際の保存先は `cam memory` で確認してください。
 3. `cam memory --print-startup` · 起動時のコンテキストのうち、長期記憶だけをプレビューします。`Startup memory` の `Highlights` に選ばれた要約が表示されます。既存の `MEMORY.md` 索引はメモリ上で再構築され、ディスクには書き戻されません。トピックファイルを手動で編集する際は、項目の書式を保ち、再度プレビューしてください。
+4. プロジェクトのディレクトリで `CAM_WRAPPER_INJECTION=mcp cam run` を実行すると、今回の起動時に[記憶を自動送信](./native-migration.en.md)します。`cam exec`、`cam resume`、`cam exec resume` の前にも同じ環境変数を指定できます。一時的な読み取り専用ツールの名前空間の説明に記憶が含まれるため、呼び出しは不要です。再開時の履歴に以前の内容が残る場合があります。
 
 ### 設定に関する警告
 

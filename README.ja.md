@@ -19,7 +19,7 @@ cam memory --print-startup
 
 検索結果とプレビューの両方に `camdemo` が表示されることを確認します。`cam session status` で引き継ぎ設定を確認できます。
 
-`cam run` には[対応する Codex CLI（英語）](./docs/native-migration.en.md) が必要です。Codex が `base_instructions` を拒否するとセッションは開始できませんが、手動検索は使えます。既定の抽出処理では Codex にセッションの記録を渡すため、機密情報を含めないでください。
+既定の `cam run` には `base_instructions` を受け付ける Codex が必要です。この引数を拒否する CLI でも、MCP ツールの説明を直接読み込める場合は、信頼できるプロジェクトに限り [`CAM_WRAPPER_INJECTION=mcp cam run`](./docs/native-migration.en.md) を使えます。起動時の記憶はモデルに送信され、セッション履歴に残る場合があります。既定の抽出処理もセッションの記録を Codex に渡すため、機密情報を含めないでください。
 
 [ドキュメントハブ（日本語）](./docs/README.ja.md) · [コード索引](./CONTRIBUTING.md#repository-map) · [変更履歴](./CHANGELOG.md)
 

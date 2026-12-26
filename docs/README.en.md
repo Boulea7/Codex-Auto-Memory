@@ -7,6 +7,7 @@
 1. [Install and try it](../README.en.md) · `cam --version` should print a version number.
 2. `cam init` creates missing config files (`codex-auto-memory.json` and `.codex-auto-memory.local.json`), adds the latter to `.gitignore` and excludes the session directory locally in Git. The `--force` flag overwrites existing settings. Run `cam memory` to check the effective storage paths.
 3. `cam memory --print-startup` · This previews only the durable memory block. Look for selected `Highlights` under `Startup memory`. The preview rebuilds existing `MEMORY.md` indexes in memory without writing them to disk. When editing topic files by hand, preserve the entry format and preview again.
+4. From the project directory, use `CAM_WRAPPER_INJECTION=mcp cam run` to [send startup memory automatically](./native-migration.en.md) for this invocation. The same prefix works with `cam exec`, `cam resume` and `cam exec resume`. The context travels in the namespace description of a temporary read-only tool. No tool call is needed. Resumed history may retain earlier snapshots.
 
 ### Configuration warning
 

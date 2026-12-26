@@ -19,7 +19,7 @@ cam memory --print-startup
 
 確認搜尋結果和預覽都包含 `camdemo`。用 `cam session status` 查看工作階段接續設定。
 
-`cam run` 需要[相容的 Codex CLI](./docs/native-migration.md)。如果 Codex 拒絕 `base_instructions`，工作階段無法啟動，仍可手動搜尋。預設擷取器會呼叫 Codex 處理工作階段紀錄，請勿記錄敏感資訊。
+預設的 `cam run` 需要 Codex 接受 `base_instructions`。若 CLI 拒絕此參數且支援直接載入 MCP 工具說明，請僅在可信任的專案中使用 [`CAM_WRAPPER_INJECTION=mcp cam run`](./docs/native-migration.md)。啟動記憶會傳給模型，也可能保留在工作階段歷史中。預設擷取器也會將工作階段紀錄交給 Codex，請勿包含敏感資訊。
 
 [文件中心（繁體中文）](./docs/README.zh-TW.md) · [程式碼索引](./CONTRIBUTING.md#repository-map) · [更新紀錄](./CHANGELOG.md)
 

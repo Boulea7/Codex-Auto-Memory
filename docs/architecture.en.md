@@ -25,6 +25,8 @@ flowchart TD
 
 The wrapper assembles these blocks in order. Each preview shows one block. Starting a session also requires [Codex CLI support for the wrapper arguments](./native-migration.en.md).
 
+With `CAM_WRAPPER_INJECTION=mcp`, the wrapper compiles one snapshot per launch or resume. It adds a required stdio MCP server with a fresh random name and requests direct loading for that server via `omit_tools_from=["deferred","code_mode"]`. The namespace description contains the snapshot as JSON. The read-only `snapshot` tool takes no arguments and returns only that same content. No retrieval server installation is needed. Codex config files, existing instructions, prompts and stdin stay intact. The usual settings still control sync and continuity saves on exit.
+
 | Block | When included | Inspect |
 | --- | --- | --- |
 | Session Continuity | `sessionContinuityAutoLoad` is on and merged state exists. Default budget of 60 lines. | `cam session load --print-startup` |
