@@ -1,132 +1,51 @@
 # Dream Reviewer Contract
 
-> 本文记录 `codex-auto-memory` 当前对外公开的 dream reviewer contract。
-> 它描述的是已经收口的 reviewer / retrieval 边界，不再按轮次追踪临时迁移过程。
+[代码与测试索引](../CONTRIBUTING.md#find-the-implementation-and-tests)
 
-## 已落地的公开边界
+Dream 把会话摘要、相关记忆和待审候选保存在独立 JSON 文件。构建快照、记录审查结论、写入长期记忆是三种不同的操作。
 
-- `instruction memory` 与 `learned durable memory` 已明确分层：
-  - instruction memory 只做发现、解释与 reviewer surfacing
-  - learned durable memory 继续只由 `cam sync` / `cam remember` / `cam forget` 管理
-- `MEMORY.md` 已继续收紧为 `index-only`：
-  - 不再回写 latest summary preview
-  - durable fact hints 继续通过 startup highlights 暴露
-- dream sidecar 已作为最小可用、可审计、可关闭的 reviewer surface 落地：
-  - `cam dream build`
-  - `cam dream inspect`
-  - sidecar 只写 JSON snapshot / audit / recovery，不直接改 canonical Markdown memory
-- reviewer-facing additive 字段已经进入公开 JSON 面：
-  - `cam memory --json`: `instructionLayer`、`loadReasons`、`startupBudgetLedger`、`dreamSidecar`
-  - `cam session status --json` / `cam session load --json`: `resumeContext`、`dreamSidecar`
-  - `cam recall search --json`: `querySurfacing`、`suggestedDreamRefs`、`suggestedInstructionFiles`、`suggestedTeamEntries`
+## 查看线索
 
-## Dream sidecar contract
+- `cam dream build` 显式写入快照和相关审计记录，无需开启自动构建，`cam dream inspect` 只读查看。
+- `cam memory --json` 包含 `instructionLayer`、`loadReasons`、`startupBudgetLedger` 和 `dreamSidecar`。
+- `cam session status --json` 和 `cam session load --json` 提供 `resumeContext` 和 `dreamSidecar`。
+- `cam recall search --json` 的 `querySurfacing` 提供 `suggestedDreamRefs`、`suggestedInstructionFiles` 和 `suggestedTeamEntries`。
 
-- 目标：为 continuity compaction、query-time surfacing 和 proposal review 提供可审计、fail-closed 的 sidecar
-- 存储：
-  - shared snapshot: `.../dream/shared/latest.json`
-  - local snapshot: `.../dream/locals/<worktree-id>/latest.json`
-  - audit: `.../audit/dream-sidecar-log.jsonl`
-  - recovery: `.../audit/dream-sidecar-recovery.json`
-- snapshot 结构保持稳定：
-  - `continuityCompaction`
-  - `relevantMemoryRefs`
-  - `promotionCandidates`
-  - `teamMemory`
-- promotion candidates 继续按 reviewer lane 区分：
-  - `instructionLikeCandidates`
-  - `durableMemoryCandidates`
+## 快照与审计
 
-## Reviewer lane contract
+以下路径相对于记忆目录下的 `projects/<project-id>/`。
 
-- 公开命令面统一为 `cam dream candidates` / `cam dream review` / `cam dream adopt` / `cam dream proposal` / `cam dream promote-prep` / `cam dream promote` / `cam dream apply-prep` / `cam dream verify-apply`
-- `candidates` 负责列出 sidecar 中待审条目，其中 subagent candidates 默认先 blocked
-- `review` 负责 reviewer-facing inspection，不写 canonical memory
-- `adopt` 只负责把 blocked subagent candidate 提升进 primary review lane，不直接写 durable memory
-- `promote-prep` 只做只读预演：
-  - durable-memory candidate 预演 lifecycle / target，不写 Markdown canonical store
-  - instruction-like candidate 继续保持 `proposal-only`
-- `promote` 继续保持双边界：
-  - durable-memory candidate 只能通过显式 `promote` + 既有 reviewer/audit 路径写入 canonical memory
-  - instruction-like candidate 继续保持 `proposal-only`，永不直接写 instruction files
-- `proposal` 只负责只读查看 proposal artifact，不改 reviewer 状态
-- `apply-prep` 只负责整理 instruction-like proposal 的 manual apply 准备，不自动改 instruction files，也不接受 `--target-file`
-- `verify-apply` 只负责确认人工落地后的 instruction block 已存在，并把 reviewer 状态收口
+- 项目快照位于 `dream/shared/latest.json`，工作树快照位于 `dream/locals/<worktree-id>/latest.json`。
+- 构建日志和恢复标记分别位于 `audit/dream-sidecar-log.jsonl` 和 `audit/dream-sidecar-recovery.json`。
+- 快照包含 `continuityCompaction`、`relevantMemoryRefs`、`promotionCandidates` 和 `teamMemory`。候选分为指令类 `instructionLikeCandidates` 和长期记忆类 `durableMemoryCandidates`。
 
-## Instruction-like proposal contract
+## 候选审查与写入
 
-- instruction-like `proposal` / `promote` / `promote-prep` / `apply-prep` 全部保持 `proposal-only`
-- proposal payload 现在统一写为 proposal artifact
-- 当前稳定字段包括：
-  - `selectedTarget`
-  - `rankedTargets`
-  - `guidanceBlock`
-  - `patchPreview`
-  - `artifactPath`
-  - `manualWorkflow`
-  - `applyReadiness`
-- reviewer 可以在 `promote-prep` / `promote` 阶段通过显式 `--target-file` override 指定本次 proposal 指向的 instruction file，而不改变默认 target ranking
-- instruction-like candidate 在 proposal-only `promote` 之后进入 `manual-apply-pending` reviewer 状态
-- `verify-apply` 成功后，candidate 进入 `manual-applied` 终态，不再继续改写 proposal/apply reviewer 状态
-- rejected / stale proposal artifacts 不应再被当作最新 follow-up 推荐
+命令均以 `cam dream` 开头。先用 `candidates` 找到候选，再用 `--candidate-id <id>` 指定条目。审查队列保存在 `dream/review/registry.json`，审计和恢复文件分别为 `audit/dream-candidate-log.jsonl` 与 `audit/dream-candidate-recovery.json`。
 
-## Auto-build and read-only boundary
+| 子命令 | 作用和写入范围 |
+| --- | --- |
+| `candidates` | 列出候选。子会话候选默认处于 blocked 状态 |
+| `adopt` | 允许受阻的子会话候选进入主审查流程，仍需审核 |
+| `review` | 记录批准、拒绝或待定状态，不写长期记忆 |
+| `promote-prep` | 记录准备状态和审计。长期记忆候选预览目标与生命周期，指令候选可生成提案文件 |
+| `promote` | 经批准的长期记忆通过现有写入与审计流程落盘。指令候选只生成提案，进入 `manual-apply-pending` |
+| `proposal` | 只读查看提案，不改变审查状态 |
+| `apply-prep` | 更新提案文件与审查状态，准备人工应用步骤，不接受 `--target-file` |
+| `verify-apply` | 人工应用后验证指令区块，确认成功才将候选标为 `manual-applied` |
 
-- `dreamSidecarAutoBuild` 的公开契约已经收紧为：
-  - 只在允许写 sidecar 的运行路径中按需重建 latest primary dream snapshot
-  - 当前对外公开保证的自动重建路径是 wrapper startup
-  - auto-build 仍然只吃 primary rollout，不把 subagent rollout 升格成 durable sync 来源
-- 下列 inspect / retrieval surfaces 保持只读：
-  - `cam memory`
-  - `cam dream inspect`
-  - `cam recall`
-  - retrieval MCP
-  - `cam session status`
-  - `cam session load`
-- 当 snapshot 或 team index 缺失时，上述只读面只返回 diagnostics / next steps，不隐式写盘
+## 指令提案
 
-## Team memory boundary
+Dream 不直接改写指令文件。用 `promote-prep` 或 `promote` 的 `--target-file` 在仓库已发现的指令文件中指定目标。该选择不改变默认排序。检查 `selectedTarget`、`rankedTargets`、`guidanceBlock` 和 `patchPreview`，再按 `artifactPath`、`manualWorkflow` 和 `applyReadiness` 核对本地文件、摘要和差异。已拒绝或过期的提案不应继续作为推荐操作。
 
-- `TEAM_MEMORY.md` 现在明确作为 repo-tracked team pack 的 root manifest / index-only 入口
-- reviewer-visible team entries 只来自 `team-memory/*.md`
-- 它们会被编进 project-scoped read-only sidecar index，并通过以下字段暴露 reviewer / recall 提示：
-  - `dreamSidecar.teamMemory`
-  - `resumeContext.suggestedTeamEntries`
-  - `querySurfacing.suggestedTeamEntries`
-- team memory 继续保持 non-canonical：
-  - 不进入 canonical durable startup memory
-  - 不开放 `timeline/details`
-  - wrapper startup 只会把它作为 read-only team/shared refs 提示
+## 自动构建与只读查询
 
-## Wrapper startup alignment
+同时开启 `dreamSidecarEnabled` 和 `dreamSidecarAutoBuild` 时，包装器启动可按需使用最新主会话重建快照。普通 `cam memory` 查看、`cam dream inspect`、`cam recall`、MCP 检索和 `cam session status` / `load` 遇到快照或团队索引缺失时只报告诊断，不隐式重建。
 
-- wrapper startup 的公开顺序统一为 `continuity -> instruction files -> dream refs -> top durable refs -> team/shared refs`
-- `team/shared refs` 继续只是 read-only、non-canonical 的 reviewer hints，不是第二真相层
+`TEAM_MEMORY.md` 是仓库内的团队清单，条目来自 `team-memory/*.md`。项目索引通过 `dreamSidecar.teamMemory`、`resumeContext.suggestedTeamEntries` 和 `querySurfacing.suggestedTeamEntries` 提供只读提示。包装器启动时，若有查询线索和团队清单，开启 `dreamSidecarAutoBuild` 即可按需构建团队索引，即使 `dreamSidecarEnabled` 为 false。团队条目不支持长期记忆的 `timeline` 和 `details`。
 
-## 明确不做的事
+## 启动和验证
 
-- 不让 dream sidecar 直接写 `MEMORY.md` 或 topic files
-- 不做后台常驻 dream daemon
-- 不改变 `workflowContract`、MCP tool 名或现有 retrieval 核心枚举
-- 不把 Claude / Gemini host-native 自动安装带回当前主仓
+团队提示和 Dream 引用只进入包装器的 Resume Context，不进入 `MEMORY.md`。具体顺序见[启动上下文](./architecture.md#启动上下文)。项目没有常驻的 Dream 后台服务。
 
-## 相关验证面
-
-- `test/config-loader.test.ts`
-- `test/dream-sidecar.test.ts`
-- `test/memory-store.test.ts`
-- `test/memory-command.test.ts`
-- `test/session-command.test.ts`
-- `test/recall-command.test.ts`
-
-更大范围的 release-facing 验证继续走：
-
-1. `pnpm test:docs-contract`
-2. `pnpm lint`
-3. `pnpm test`
-4. `pnpm build`
-5. `pnpm test:dist-cli-smoke`
-6. `pnpm pack:check`
-7. `pnpm test:tarball-install-smoke`
-
-注意：`pnpm test:dist-cli-smoke` 与 `pnpm test:tarball-install-smoke` 必须串行执行，避免 `prepack -> rimraf dist` 造成假阴性。
+运行 `pnpm test test/dream-sidecar.test.ts test/session-command.test.ts test/memory-command.test.ts test/recall-command.test.ts` 检查候选与查询行为。配置和存储变更另看 `test/config-loader.test.ts` 和 `test/memory-store.test.ts`。发布前按[发布检查表](./release-checklist.md)（英文）验收。
