@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildInstructionProposalArtifact } from "../src/lib/domain/instruction-proposal.js";
 import { rankInstructionProposalTargets } from "../src/lib/domain/instruction-memory.js";
+import { appendManagedBlock } from "../src/lib/util/text.js";
 import type { DreamCandidateRecord, InstructionProposalTarget } from "../src/lib/types.js";
 
 const tempDirs: string[] = [];
@@ -43,6 +44,13 @@ function makeCandidate(overrides: Partial<DreamCandidateRecord> = {}): DreamCand
     ...overrides
   };
 }
+
+it.each(["\n", "\r\n", "\r"] as const)("preserves managed block separators with %j", (eol) => {
+  expect(appendManagedBlock("", "block", eol)).toBe(`block${eol}`);
+  for (const ending of ["", eol, eol.repeat(2)]) {
+    expect(appendManagedBlock(`user${ending}`, "block", eol)).toBe(`user${eol}${eol}block${eol}`);
+  }
+});
 
 describe("instruction proposal artifact", () => {
   it("ranks instruction targets with host-aware policy before falling back to shared order", async () => {

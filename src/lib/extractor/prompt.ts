@@ -15,7 +15,7 @@ function formatExistingEntries(entries: MemoryEntry[]): string {
     .join("\n");
 }
 
-function formatToolCalls(evidence: RolloutEvidence): string {
+export function formatToolCalls(evidence: RolloutEvidence): string {
   if (evidence.toolCalls.length === 0) {
     return "No tool calls recorded.";
   }

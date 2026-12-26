@@ -10,7 +10,6 @@ import {
 import { buildMemoryQuerySurfacing } from "../domain/resume-context.js";
 import { buildInstructionReviewLane } from "../domain/dream-candidates.js";
 import { assertValidMemoryRef } from "../domain/memory-lifecycle.js";
-import type { InstructionReviewLane } from "../types.js";
 import {
   buildRecommendedMcpSearchInstruction,
   RETRIEVAL_MCP_DETAILS_TOOL,
@@ -20,6 +19,7 @@ import {
 import { MemoryRetrievalService } from "../domain/memory-retrieval.js";
 import { buildRuntimeContext } from "../runtime/runtime-context.js";
 import {
+  sanitizeInstructionReviewLanePaths,
   sanitizePublicPath,
   sanitizePublicPathList,
   type PublicPathContext
@@ -254,11 +254,8 @@ const memoryLineageSummarySchema = z.object({
   rejectedReasonCounts: z.record(z.string(), z.number().int().nonnegative()).optional()
 });
 
-const memoryTimelineResponseSchema = z.object({
-  ref: z.string(),
-  events: z.array(memoryTimelineEventSchema),
-  warnings: z.array(z.string()),
-  latestAudit: z
+function createLatestAuditSchema() {
+  return z
     .object({
       auditPath: z.string(),
       appliedAt: z.string(),
@@ -293,7 +290,14 @@ const memoryTimelineResponseSchema = z.object({
         })
       )
     })
-    .nullable(),
+    .nullable();
+}
+
+const memoryTimelineResponseSchema = z.object({
+  ref: z.string(),
+  events: z.array(memoryTimelineEventSchema),
+  warnings: z.array(z.string()),
+  latestAudit: createLatestAuditSchema(),
   latestAppliedLifecycle: memoryAppliedLifecycleSchema.nullable(),
   latestLifecycleAttempt: memoryLifecycleAttemptSchema.nullable(),
   lineageSummary: memoryLineageSummarySchema
@@ -317,42 +321,7 @@ const memoryDetailsResponseSchema = z.object({
   timelineWarningCount: z.number().int().nonnegative(),
   lineageSummary: memoryLineageSummarySchema,
   warnings: z.array(z.string()),
-  latestAudit: z
-    .object({
-      auditPath: z.string(),
-      appliedAt: z.string(),
-      rolloutPath: z.string(),
-      sessionId: z.string().optional(),
-      status: z.enum(["applied", "no-op", "skipped"]),
-      resultSummary: z.string(),
-      matchedOperationCount: z.number().int().nonnegative(),
-      noopOperationCount: z.number().int().nonnegative(),
-      suppressedOperationCount: z.number().int().nonnegative(),
-      rejectedOperationCount: z.number().int().nonnegative(),
-      rejectedReasonCounts: z.record(z.string(), z.number().int().nonnegative()).optional(),
-      rejectedOperations: z
-        .array(
-          z.object({
-            action: z.enum(["upsert", "delete", "archive"]),
-            scope: z.enum(["global", "project", "project-local"]),
-            topic: z.string(),
-            id: z.string(),
-            reason: z.string()
-          })
-        )
-        .optional(),
-      conflicts: z.array(
-        z.object({
-          scope: z.enum(["global", "project", "project-local"]),
-          topic: z.string(),
-          candidateSummary: z.string(),
-          conflictsWith: z.array(z.string()),
-          source: z.enum(["within-rollout", "existing-memory"]),
-          resolution: z.literal("suppressed")
-        })
-      )
-    })
-    .nullable(),
+  latestAudit: createLatestAuditSchema(),
   entry: z.object({
     id: z.string(),
     scope: z.enum(["global", "project", "project-local"]),
@@ -389,20 +358,6 @@ function createJsonResult<T extends Record<string, unknown>>(payload: T): {
       }
     ],
     structuredContent: payload
-  };
-}
-
-function sanitizeInstructionReviewLane(
-  lane: InstructionReviewLane,
-  context: PublicPathContext
-): InstructionReviewLane {
-  return {
-    ...lane,
-    latestProposalArtifactPath: sanitizePublicPath(lane.latestProposalArtifactPath, context),
-    selectedTargetFile: sanitizePublicPath(lane.selectedTargetFile, context),
-    candidateRecoveryPath:
-      sanitizePublicPath(lane.candidateRecoveryPath, context) ?? lane.candidateRecoveryPath,
-    detectedInstructionTargets: sanitizePublicPathList(lane.detectedInstructionTargets, context)
   };
 }
 
@@ -473,7 +428,7 @@ export function createRetrievalMcpServer(cwd = process.cwd()): McpServer {
               ...entry,
               path: sanitizePublicPath(entry.path, publicPathContext) ?? entry.path
             })),
-            instructionReviewLane: sanitizeInstructionReviewLane(
+            instructionReviewLane: sanitizeInstructionReviewLanePaths(
               await buildInstructionReviewLane(runtime),
               publicPathContext
             )

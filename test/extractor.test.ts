@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { parseRolloutEvidence } from "../src/lib/domain/rollout.js";
 import { CodexExtractor } from "../src/lib/extractor/codex-extractor.js";
 import { reviewExtractedMemoryOperations } from "../src/lib/extractor/contradiction-review.js";
+import { buildExtractorPrompt } from "../src/lib/extractor/prompt.js";
+import { buildSessionContinuityPrompt } from "../src/lib/extractor/session-continuity-prompt.js";
 import { HeuristicExtractor } from "../src/lib/extractor/heuristic-extractor.js";
 import {
   filterMemoryOperations,
@@ -36,6 +38,23 @@ function baseEvidence(partial: Partial<RolloutEvidence> = {}): RolloutEvidence {
     ...partial
   };
 }
+
+it("keeps the same tool evidence limits in both prompts", () => {
+  const evidence = baseEvidence({
+    toolCalls: Array.from({ length: 41 }, (_, index) => ({
+      name: `call-${index}`,
+      arguments: "a".repeat(281),
+      output: index === 0 ? "b".repeat(281) : ""
+    }))
+  });
+
+  for (const prompt of [buildExtractorPrompt(evidence, []), buildSessionContinuityPrompt(evidence)]) {
+    expect(prompt).toContain(`- Tool: call-0\n  Args: ${"a".repeat(277)}...\n  Output: ${"b".repeat(277)}...`);
+    expect(prompt).toContain("- Tool: call-39");
+    expect(prompt).not.toContain("- Tool: call-40");
+    expect(prompt.match(/^  Output:/gm)).toHaveLength(1);
+  }
+});
 
 describe("HeuristicExtractor", () => {
   it("creates upserts for explicit corrections and deletes overlapping stale entries", async () => {

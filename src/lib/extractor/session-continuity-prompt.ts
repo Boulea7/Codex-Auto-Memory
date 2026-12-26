@@ -5,26 +5,7 @@ import type {
 } from "../types.js";
 import type { SessionContinuityEvidenceBuckets } from "./session-continuity-evidence.js";
 import { trimText } from "../util/text.js";
-
-function formatToolCalls(evidence: RolloutEvidence): string {
-  if (evidence.toolCalls.length === 0) {
-    return "No tool calls recorded.";
-  }
-
-  return evidence.toolCalls
-    .slice(0, 40)
-    .map((toolCall) => {
-      const parts = [
-        `- Tool: ${toolCall.name}`,
-        `  Args: ${trimText(toolCall.arguments, 280)}`
-      ];
-      if (toolCall.output) {
-        parts.push(`  Output: ${trimText(toolCall.output, 280)}`);
-      }
-      return parts.join("\n");
-    })
-    .join("\n");
-}
+import { formatToolCalls } from "./prompt.js";
 
 function formatStateBlock(title: string, state?: SessionContinuityState | null): string {
   if (!state) {

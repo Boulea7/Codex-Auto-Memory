@@ -1,4 +1,5 @@
 import path from "node:path";
+import { appendManagedBlock } from "../util/text.js";
 import {
   buildCodexAgentsGuidance,
   buildCodexAgentsManagedBlock,
@@ -29,26 +30,6 @@ export interface CodexAgentsGuidanceApplyResult {
   createdFile: boolean;
   blockedReason?: string;
   notes: string[];
-}
-
-function appendManagedBlock(
-  contents: string,
-  managedBlock: string,
-  lineEnding: "\n" | "\r\n" | "\r"
-): string {
-  if (contents.length === 0) {
-    return `${managedBlock}${lineEnding}`;
-  }
-
-  if (contents.endsWith(`${lineEnding}${lineEnding}`)) {
-    return `${contents}${managedBlock}${lineEnding}`;
-  }
-
-  if (contents.endsWith(lineEnding)) {
-    return `${contents}${lineEnding}${managedBlock}${lineEnding}`;
-  }
-
-  return `${contents}${lineEnding}${lineEnding}${managedBlock}${lineEnding}`;
 }
 
 function replaceManagedBlock(

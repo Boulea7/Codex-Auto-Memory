@@ -18,6 +18,7 @@ import {
 } from "../domain/memory-retrieval-contract.js";
 import { assertValidMemoryRef } from "../domain/memory-lifecycle.js";
 import {
+  sanitizeInstructionReviewLanePaths,
   sanitizePublicPath,
   sanitizePublicPathList,
   type PublicPathContext
@@ -81,20 +82,6 @@ function formatSearchResults(response: MemorySearchResponse): string {
   }
 
   return lines.join("\n");
-}
-
-function sanitizeInstructionReviewLanePaths(
-  lane: NonNullable<NonNullable<MemorySearchResponse["querySurfacing"]>["instructionReviewLane"]>,
-  context: PublicPathContext
-): NonNullable<NonNullable<MemorySearchResponse["querySurfacing"]>["instructionReviewLane"]> {
-  return {
-    ...lane,
-    latestProposalArtifactPath: sanitizePublicPath(lane.latestProposalArtifactPath, context),
-    selectedTargetFile: sanitizePublicPath(lane.selectedTargetFile, context),
-    candidateRecoveryPath:
-      sanitizePublicPath(lane.candidateRecoveryPath, context) ?? lane.candidateRecoveryPath,
-    detectedInstructionTargets: sanitizePublicPathList(lane.detectedInstructionTargets, context)
-  };
 }
 
 function sanitizeSearchResponse(
