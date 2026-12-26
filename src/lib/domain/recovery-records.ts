@@ -74,10 +74,12 @@ export function isSyncRecoveryRecord(value: unknown): value is SyncRecoveryRecor
     isOptionalNonNegativeNumberField(record, "suppressedOperationCount") &&
     isOptionalNonNegativeNumberField(record, "rejectedOperationCount") &&
     (record.rejectedReasonCounts === undefined || isRejectedReasonCounts(record.rejectedReasonCounts)) &&
-    rejectedOperations.length === (Array.isArray(record.rejectedOperations) ? record.rejectedOperations.length : 0) &&
+    (record.rejectedOperations == null ||
+      (Array.isArray(record.rejectedOperations) && rejectedOperations.length === record.rejectedOperations.length)) &&
     Array.isArray(record.scopesTouched) &&
     record.scopesTouched.every((scope) => isMemoryScope(scope)) &&
-    conflicts.length === (Array.isArray(record.conflicts) ? record.conflicts.length : 0) &&
+    (record.conflicts == null ||
+      (Array.isArray(record.conflicts) && conflicts.length === record.conflicts.length)) &&
     isSyncRecoveryFailedStage(record.failedStage) &&
     typeof record.failureMessage === "string" &&
     typeof record.auditEntryWritten === "boolean"

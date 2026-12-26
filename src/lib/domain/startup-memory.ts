@@ -5,7 +5,6 @@ import type {
   StartupMemoryHighlight,
   StartupMemoryOmission,
   StartupMemoryOmissionReason,
-  TopicFileDiagnostic,
   TopicFileRef
 } from "../types.js";
 import { DEFAULT_STARTUP_LINE_LIMIT } from "../constants.js";
@@ -157,33 +156,6 @@ function pushOmission(
   omissions.push(omission);
 }
 
-function buildUnsafeTopicOmissions(
-  diagnostics: TopicFileDiagnostic[],
-  entries: MemoryEntry[]
-): StartupMemoryOmission[] {
-  const unsafeReasonByTopicKey = new Map(
-    diagnostics
-      .filter((entry) => !entry.safeToRewrite)
-      .map((entry) => [`${entry.scope}:${entry.topic}`, entry.unsafeReason] as const)
-  );
-  const unsafeTopics = new Set(
-    diagnostics.filter((entry) => !entry.safeToRewrite).map((entry) => `${entry.scope}:${entry.topic}`)
-  );
-
-  return entries
-    .filter((entry) => unsafeTopics.has(`${entry.scope}:${entry.topic}`))
-    .map((entry) => ({
-      scope: entry.scope,
-      topic: entry.topic,
-      id: entry.id,
-      summary: entry.summary,
-      reason: "unsafe-topic",
-      target: "highlight",
-      stage: "selection",
-      unsafeTopicReason: unsafeReasonByTopicKey.get(`${entry.scope}:${entry.topic}`)
-    }));
-}
-
 function rankStartupHighlights(highlights: StartupMemoryHighlight[]): StartupMemoryHighlight[] {
   return highlights.map((highlight, index) => ({
     ...highlight,
@@ -299,7 +271,6 @@ export async function compileStartupMemory(
     projectLocal: { discovered: 0, rendered: 0, omitted: 0 }
   };
   appendWithinBudget(lines, preamble, maxLines);
-  const unsafeTopicKeys = new Set<string>();
   const unsafeTopicReasons = new Map<string, string | undefined>();
 
   const scopeData = await Promise.all(
@@ -317,8 +288,6 @@ export async function compileStartupMemory(
       return {
         scope,
         filePath,
-        contents,
-        filePresent,
         topicFiles: scopedTopicFiles,
         isEmpty: scopedTopicFiles.length === 0,
         scopeBlock: filePresent
@@ -336,30 +305,35 @@ export async function compileStartupMemory(
 
   const seenHighlightSummaries = new Set<string>();
   for (const scope of scopes) {
-    const allActiveEntries = await store.listEntries(scope, "active");
-    const unsafeTopicDiagnostics = await store.inspectTopicFiles({
+    const entries = await store.listEntries(scope, "active");
+    const diagnostics = await store.inspectTopicFiles({
       scope,
       state: "active"
     });
-    omissions.push(...buildUnsafeTopicOmissions(unsafeTopicDiagnostics, allActiveEntries));
-    for (const diagnostic of unsafeTopicDiagnostics) {
+    for (const diagnostic of diagnostics) {
       if (!diagnostic.safeToRewrite) {
-        unsafeTopicKeys.add(`${diagnostic.scope}:${diagnostic.topic}`);
-        unsafeTopicReasons.set(
-          `${diagnostic.scope}:${diagnostic.topic}`,
-          diagnostic.unsafeReason
-        );
+        unsafeTopicReasons.set(`${scope}:${diagnostic.topic}`, diagnostic.unsafeReason);
       }
     }
-    const safeEntries = allActiveEntries.filter(
-      (entry) =>
-        !unsafeTopicDiagnostics.some(
-          (diagnostic) =>
-            !diagnostic.safeToRewrite &&
-            diagnostic.scope === entry.scope &&
-            diagnostic.topic === entry.topic
-        )
-    );
+    // Topic safety belongs to the scanned directory, even if entry metadata names another scope.
+    const safeEntries: MemoryEntry[] = [];
+    for (const entry of entries) {
+      const key = `${scope}:${entry.topic}`;
+      if (!unsafeTopicReasons.has(key)) {
+        safeEntries.push(entry);
+        continue;
+      }
+      omissions.push({
+        scope,
+        topic: entry.topic,
+        id: entry.id,
+        summary: entry.summary,
+        reason: "unsafe-topic",
+        target: "highlight",
+        stage: "selection",
+        unsafeTopicReason: unsafeTopicReasons.get(key)
+      });
+    }
     const selected = selectStartupHighlights(safeEntries, seenHighlightSummaries);
     for (const omission of selected.omissions) {
       pushOmission(omissions, omission);
@@ -397,7 +371,7 @@ export async function compileStartupMemory(
     }
   }
 
-    const rankedHighlights = rankStartupHighlights(highlights);
+  const rankedHighlights = rankStartupHighlights(highlights);
   highlights.length = 0;
   highlights.push(...rankedHighlights);
 
@@ -414,7 +388,7 @@ export async function compileStartupMemory(
   const scopeTopicRefs = scopeData.flatMap((scope) => scope.topicFiles);
   const safeScopeTopicRefs: TopicFileRef[] = [];
   for (const topicRef of scopeTopicRefs) {
-    if (unsafeTopicKeys.has(`${topicRef.scope}:${topicRef.topic}`)) {
+    if (unsafeTopicReasons.has(`${topicRef.scope}:${topicRef.topic}`)) {
       pushOmission(omissions, {
         scope: topicRef.scope,
         topic: topicRef.topic,
