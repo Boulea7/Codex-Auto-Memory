@@ -2,10 +2,19 @@ import { describe, expect, it } from "vitest";
 import {
   buildMemorySyncAuditEntry,
   formatMemorySyncAuditEntry,
+  formatReasonCounts,
   parseMemorySyncAuditEntry
 } from "../src/lib/domain/memory-sync-audit.js";
 
 describe("memory-sync-audit", () => {
+  it("lists only positive reasons in alphabetical order and omits empty counts", () => {
+    expect(formatReasonCounts(undefined)).toBeNull();
+    expect(formatReasonCounts({ sensitive: 0, volatile: -1 })).toBeNull();
+    expect(formatReasonCounts({ volatile: 2, sensitive: 0, "unknown-topic": 1 })).toBe(
+      "unknown-topic=1, volatile=2"
+    );
+  });
+
   it("parses legacy extractor fields into configured and actual values", () => {
     const parsed = parseMemorySyncAuditEntry({
       appliedAt: "2026-03-18T00:00:00.000Z",

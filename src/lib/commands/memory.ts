@@ -1,5 +1,5 @@
 import path from "node:path";
-import { formatMemorySyncAuditEntry } from "../domain/memory-sync-audit.js";
+import { formatMemorySyncAuditEntry, formatReasonCounts } from "../domain/memory-sync-audit.js";
 import { buildCompactHistoryPreview } from "../domain/reviewer-history.js";
 import { openPath } from "../util/open.js";
 import { compileStartupMemory } from "../domain/startup-memory.js";
@@ -47,42 +47,6 @@ interface MemoryReindexOptions {
   state?: MemoryRecordState | "all";
 }
 
-function formatRejectedReasonCounts(
-  rejectedReasonCounts: Record<string, number> | undefined
-): string | null {
-  if (!rejectedReasonCounts) {
-    return null;
-  }
-
-  const entries = Object.entries(rejectedReasonCounts).filter(([, count]) => count > 0);
-  if (entries.length === 0) {
-    return null;
-  }
-
-  return entries
-    .sort(([leftReason], [rightReason]) => leftReason.localeCompare(rightReason))
-    .map(([reason, count]) => `${reason}=${count}`)
-    .join(", ");
-}
-
-function formatStartupOmissionCounts(
-  omissionCounts: Record<string, number> | undefined
-): string | null {
-  if (!omissionCounts) {
-    return null;
-  }
-
-  const entries = Object.entries(omissionCounts).filter(([, count]) => count > 0);
-  if (entries.length === 0) {
-    return null;
-  }
-
-  return entries
-    .sort(([leftReason], [rightReason]) => leftReason.localeCompare(rightReason))
-    .map(([reason, count]) => `${reason}=${count}`)
-    .join(", ");
-}
-
 function formatPendingSyncRecovery(record: SyncRecoveryRecord, recoveryPath: string): string[] {
   const lines = [
     "Pending sync recovery:",
@@ -98,7 +62,7 @@ function formatPendingSyncRecovery(record: SyncRecoveryRecord, recoveryPath: str
     `- Failure: ${record.failureMessage}`
   ];
 
-  const rejectedReasons = formatRejectedReasonCounts(record.rejectedReasonCounts);
+  const rejectedReasons = formatReasonCounts(record.rejectedReasonCounts);
   if (rejectedReasons) {
     lines.splice(lines.length - 2, 0, `- Rejected reasons: ${rejectedReasons}`);
   }
@@ -353,6 +317,8 @@ export async function runMemory(options: MemoryOptions = {}): Promise<string> {
     );
   }
 
+  const omissionReasons = formatReasonCounts(startup.omissionCounts);
+  const topicOmissionReasons = formatReasonCounts(startup.topicFileOmissionCounts);
   const lines = [
     "Codex Auto Memory",
     `Project root: ${runtime.project.projectRoot}`,
@@ -363,8 +329,8 @@ export async function runMemory(options: MemoryOptions = {}): Promise<string> {
     `Startup highlights: ${startup.highlights.length} rendered${startup.omittedHighlightCount > 0 ? ` (${startup.omittedHighlightCount} omitted)` : ""}`,
     `Startup topic refs: ${startup.topicFiles.length} rendered${startup.omittedTopicFileCount > 0 ? ` (${startup.omittedTopicFileCount} omitted)` : ""}`,
     `Startup omissions: ${startup.omissions.length}`,
-    ...(formatStartupOmissionCounts(startup.omissionCounts)
-      ? [`Startup omission reasons: ${formatStartupOmissionCounts(startup.omissionCounts)}`]
+    ...(omissionReasons
+      ? [`Startup omission reasons: ${omissionReasons}`]
       : []),
     ...(startup.omissionCountsByTargetAndStage.highlight.selection > 0 ||
     startup.omissionCountsByTargetAndStage.highlight.render > 0
@@ -384,8 +350,8 @@ export async function runMemory(options: MemoryOptions = {}): Promise<string> {
           `Startup scope-block omissions by stage: selection=${startup.omissionCountsByTargetAndStage.scopeBlock.selection}, render=${startup.omissionCountsByTargetAndStage.scopeBlock.render}`
         ]
       : []),
-    ...(formatStartupOmissionCounts(startup.topicFileOmissionCounts)
-      ? [`Startup topic ref omission reasons: ${formatStartupOmissionCounts(startup.topicFileOmissionCounts)}`]
+    ...(topicOmissionReasons
+      ? [`Startup topic ref omission reasons: ${topicOmissionReasons}`]
       : []),
     "Startup loaded files are the index files actually quoted into the current startup payload.",
     "Topic files on demand stay as safe references until a later read needs them.",

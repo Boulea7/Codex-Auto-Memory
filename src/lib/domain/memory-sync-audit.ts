@@ -1,19 +1,24 @@
+import {
+  currentReasonCounts,
+  isCurrentRejection,
+  isExtractorMode,
+  isMemoryConflictCandidate,
+  isMemoryScope,
+  isRejectedReasonCounts,
+  isStoredRejection,
+  isStringArray
+} from "./audit-record-fields.js";
 import type {
   AppConfig,
   MemoryConflictCandidate,
   MemoryOperation,
   MemoryOperationRejectionReason,
-  MemoryScope,
   MemorySyncAuditEntry,
   MemorySyncAuditSkipReason,
   MemorySyncAuditStatus,
   ProjectContext,
   RejectedMemoryOperationSummary
 } from "../types.js";
-
-function isMemoryScope(value: unknown): value is MemoryScope {
-  return value === "global" || value === "project" || value === "project-local";
-}
 
 function isMemorySyncAuditStatus(value: unknown): value is MemorySyncAuditStatus {
   return value === "applied" || value === "no-op" || value === "skipped";
@@ -26,22 +31,6 @@ function isMemorySyncAuditSkipReason(value: unknown): value is MemorySyncAuditSk
     value === "no-rollout-evidence" ||
     value === "subagent-rollout"
   );
-}
-
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "string");
-}
-
-function isConflictSource(value: unknown): value is MemoryConflictCandidate["source"] {
-  return value === "within-rollout" || value === "existing-memory";
-}
-
-function isConflictResolution(value: unknown): value is MemoryConflictCandidate["resolution"] {
-  return value === "suppressed";
-}
-
-function isExtractorMode(value: unknown): value is AppConfig["extractorMode"] {
-  return value === "codex" || value === "heuristic";
 }
 
 function isMemoryOperation(value: unknown): value is MemoryOperation {
@@ -61,73 +50,6 @@ function isMemoryOperation(value: unknown): value is MemoryOperation {
     (operation.details === undefined || isStringArray(operation.details)) &&
     (operation.sources === undefined || isStringArray(operation.sources)) &&
     (operation.reason === undefined || typeof operation.reason === "string")
-  );
-}
-
-function isMemoryOperationRejectionReason(
-  value: unknown
-): value is MemoryOperationRejectionReason {
-  return (
-    value === "unknown-topic" ||
-    value === "sensitive" ||
-    value === "volatile" ||
-    value === "empty-summary" ||
-    value === "operation-cap"
-  );
-}
-
-function isLegacyMemoryOperationRejectionReason(value: unknown): value is "detail-truncated" {
-  return value === "detail-truncated";
-}
-
-function isRejectedReasonCounts(
-  value: unknown
-): value is Partial<Record<MemoryOperationRejectionReason, number>> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return false;
-  }
-
-  return Object.entries(value).every(
-    ([key, count]) =>
-      (isMemoryOperationRejectionReason(key) || isLegacyMemoryOperationRejectionReason(key)) &&
-      typeof count === "number" &&
-      count >= 0
-  );
-}
-
-function isRejectedMemoryOperationSummary(
-  value: unknown
-): value is RejectedMemoryOperationSummary {
-  if (!value || typeof value !== "object") {
-    return false;
-  }
-
-  const summary = value as Record<string, unknown>;
-  return (
-    (summary.action === "upsert" ||
-      summary.action === "delete" ||
-      summary.action === "archive") &&
-    isMemoryScope(summary.scope) &&
-    typeof summary.topic === "string" &&
-    typeof summary.id === "string" &&
-    (isMemoryOperationRejectionReason(summary.reason) ||
-      isLegacyMemoryOperationRejectionReason(summary.reason))
-  );
-}
-
-function isMemoryConflictCandidate(value: unknown): value is MemoryConflictCandidate {
-  if (!value || typeof value !== "object") {
-    return false;
-  }
-
-  const candidate = value as Record<string, unknown>;
-  return (
-    isMemoryScope(candidate.scope) &&
-    typeof candidate.topic === "string" &&
-    typeof candidate.candidateSummary === "string" &&
-    isStringArray(candidate.conflictsWith) &&
-    isConflictSource(candidate.source) &&
-    isConflictResolution(candidate.resolution)
   );
 }
 
@@ -162,20 +84,14 @@ function summaryForStatus(
   }
 }
 
-function formatRejectedReasonCounts(
-  rejectedReasonCounts: Partial<Record<MemoryOperationRejectionReason, number>> | undefined
-): string | null {
-  if (!rejectedReasonCounts) {
-    return null;
-  }
-
-  const entries = Object.entries(rejectedReasonCounts).filter(([, count]) => count > 0);
+export function formatReasonCounts(counts: Record<string, number> | undefined): string | null {
+  const entries = Object.entries(counts ?? {}).filter(([, count]) => count > 0);
   if (entries.length === 0) {
     return null;
   }
 
   return entries
-    .sort(([leftReason], [rightReason]) => leftReason.localeCompare(rightReason))
+    .sort(([left], [right]) => left.localeCompare(right))
     .map(([reason, count]) => `${reason}=${count}`)
     .join(", ");
 }
@@ -191,9 +107,7 @@ export function parseMemorySyncAuditEntry(value: unknown): MemorySyncAuditEntry 
   const configuredExtractorMode = entry.configuredExtractorMode ?? actualExtractorMode;
   const configuredExtractorName = entry.configuredExtractorName ?? actualExtractorName;
   const conflicts = Array.isArray(entry.conflicts)
-    ? entry.conflicts.filter((candidate): candidate is MemoryConflictCandidate =>
-        isMemoryConflictCandidate(candidate)
-      )
+    ? entry.conflicts.filter(isMemoryConflictCandidate)
     : [];
   const noopOperationCount =
     typeof entry.noopOperationCount === "number" ? entry.noopOperationCount : 0;
@@ -202,17 +116,10 @@ export function parseMemorySyncAuditEntry(value: unknown): MemorySyncAuditEntry 
   const rejectedOperationCount =
     typeof entry.rejectedOperationCount === "number" ? entry.rejectedOperationCount : 0;
   const rejectedReasonCounts = isRejectedReasonCounts(entry.rejectedReasonCounts)
-    ? Object.fromEntries(
-        Object.entries(entry.rejectedReasonCounts).filter(([reason]) =>
-          isMemoryOperationRejectionReason(reason)
-        )
-      )
+    ? currentReasonCounts(entry.rejectedReasonCounts)
     : undefined;
   const rejectedOperations = Array.isArray(entry.rejectedOperations)
-    ? entry.rejectedOperations.filter((operation): operation is RejectedMemoryOperationSummary =>
-        isRejectedMemoryOperationSummary(operation) &&
-        isMemoryOperationRejectionReason(operation.reason)
-      )
+    ? entry.rejectedOperations.filter(isCurrentRejection)
     : undefined;
 
   if (
@@ -235,9 +142,9 @@ export function parseMemorySyncAuditEntry(value: unknown): MemorySyncAuditEntry 
     (entry.rejectedReasonCounts !== undefined && !isRejectedReasonCounts(entry.rejectedReasonCounts)) ||
     (entry.rejectedOperations !== undefined &&
       (!Array.isArray(entry.rejectedOperations) ||
-        !entry.rejectedOperations.every((operation) => isRejectedMemoryOperationSummary(operation)))) ||
+        !entry.rejectedOperations.every(isStoredRejection))) ||
     !Array.isArray(entry.scopesTouched) ||
-    !entry.scopesTouched.every((scope) => isMemoryScope(scope)) ||
+    !entry.scopesTouched.every(isMemoryScope) ||
     typeof entry.resultSummary !== "string" ||
     !Array.isArray(entry.operations) ||
     !entry.operations.every((operation) => isMemoryOperation(operation))
@@ -367,7 +274,7 @@ export function formatMemorySyncAuditEntry(entry: MemorySyncAuditEntry): string[
 
   lines.push(`  Rollout: ${entry.rolloutPath}`);
 
-  const rejectedReasons = formatRejectedReasonCounts(entry.rejectedReasonCounts);
+  const rejectedReasons = formatReasonCounts(entry.rejectedReasonCounts);
   if (rejectedReasons) {
     lines.push(`  Rejected reasons: ${rejectedReasons}`);
   }

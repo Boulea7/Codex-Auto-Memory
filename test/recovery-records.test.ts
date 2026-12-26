@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
+import { parseMemorySyncAuditEntry } from "../src/lib/domain/memory-sync-audit.js";
+import { isSessionContinuityAuditEntry } from "../src/lib/domain/session-continuity-diagnostics.js";
 import {
   buildContinuityRecoveryRecord,
   buildSyncRecoveryRecord,
   isContinuityRecoveryRecord,
   isSyncRecoveryRecord,
   matchesContinuityRecoveryRecord,
-  matchesSyncRecoveryRecord
+  matchesSyncRecoveryRecord,
+  normalizeSyncRecoveryRecord
 } from "../src/lib/domain/recovery-records.js";
 
 describe("recovery-records", () => {
-  it("accepts a valid sync recovery record built by the helper", () => {
+  it("distinguishes legacy sync audit data from recoverable operations", () => {
     const record = buildSyncRecoveryRecord({
       projectId: "project-1",
       worktreeId: "worktree-1",
@@ -28,6 +31,30 @@ describe("recovery-records", () => {
     });
 
     expect(isSyncRecoveryRecord(record)).toBe(true);
+
+    const legacy = {
+      ...record,
+      appliedAt: record.recordedAt,
+      sessionSource: "rollout-jsonl",
+      resultSummary: "2 operations applied",
+      operations: [],
+      rejectedReasonCounts: { "detail-truncated": 1, sensitive: 2 }
+    };
+    expect(isSyncRecoveryRecord(legacy)).toBe(true);
+    expect(normalizeSyncRecoveryRecord(legacy).rejectedReasonCounts).toEqual({ sensitive: 2 });
+
+    const operation = {
+      action: "upsert", scope: "project", topic: "commands", id: "test", reason: "detail-truncated"
+    };
+    const oldEntry = { ...legacy, rejectedOperations: [operation] };
+    const audit = parseMemorySyncAuditEntry(oldEntry);
+    expect(audit?.rejectedReasonCounts).toEqual({ sensitive: 2 });
+    expect(audit).not.toHaveProperty("rejectedOperations");
+    expect(isSyncRecoveryRecord(oldEntry)).toBe(false);
+
+    const malformed = { ...legacy, conflicts: [{ source: "invalid" }] };
+    expect(parseMemorySyncAuditEntry(malformed)?.conflicts).toEqual([]);
+    expect(isSyncRecoveryRecord(malformed)).toBe(false);
   });
 
   it("rejects an invalid sync recovery record shape", () => {
@@ -138,6 +165,16 @@ describe("recovery-records", () => {
     });
 
     expect(isContinuityRecoveryRecord(record)).toBe(true);
+
+    const audit = { ...record, generatedAt: record.recordedAt, configuredExtractorMode: "codex" };
+    expect(isSessionContinuityAuditEntry(audit)).toBe(true);
+    for (const invalid of [{ writeMode: "append" }, { trigger: "invalid" }, { evidenceCounts: {} }]) {
+      expect(isContinuityRecoveryRecord({ ...record, ...invalid })).toBe(false);
+      expect(isSessionContinuityAuditEntry({ ...audit, ...invalid })).toBe(false);
+    }
+    // Older audit entries can have non-array warnings. Recovery requires string arrays.
+    expect(isSessionContinuityAuditEntry({ ...audit, warnings: "legacy" })).toBe(true);
+    expect(isContinuityRecoveryRecord({ ...record, warnings: "legacy" })).toBe(false);
   });
 
   it("rejects an invalid continuity recovery record shape", () => {
