@@ -1,14 +1,14 @@
 import fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import * as toml from "smol-toml";
+import { resolveCodexHome } from "../util/codex-home.js";
 
 interface CodexConfigShape {
   base_instructions?: string;
 }
 
 export async function readCodexBaseInstructions(): Promise<string> {
-  const configPath = path.join(os.homedir(), ".codex", "config.toml");
+  const configPath = path.join(resolveCodexHome(), "config.toml");
   try {
     const raw = await fs.readFile(configPath, "utf8");
     const parsed = toml.parse(raw) as CodexConfigShape;

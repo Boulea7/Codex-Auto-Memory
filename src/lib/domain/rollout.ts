@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import os from "node:os";
+import { resolveCodexHome } from "../util/codex-home.js";
 import type { ProjectContext, RolloutEvidence, RolloutMeta, RolloutToolCall } from "../types.js";
 
 interface JsonLine {
@@ -77,7 +77,7 @@ async function collectRolloutFiles(rootDir: string): Promise<string[]> {
 export async function listRolloutFiles(): Promise<string[]> {
   const sessionsDir = process.env.CAM_CODEX_SESSIONS_DIR
     ? path.resolve(process.env.CAM_CODEX_SESSIONS_DIR)
-    : path.join(os.homedir(), ".codex", "sessions");
+    : path.join(resolveCodexHome(), "sessions");
   return (await collectRolloutFiles(sessionsDir)).sort((left, right) => left.localeCompare(right));
 }
 
