@@ -305,3 +305,28 @@ it("rolls back the last input within a task without reviving an ambiguous tool b
     toolCalls: [{ name: "A", output: "" }, { name: "C", output: "C" }]
   });
 });
+
+it("uses explicit turn IDs after an aborted call with no output", async () => {
+  const file = await fixture([
+    event("task_started", { turn_id: "a" }), call("A"), event("turn_aborted", { turn_id: "a" }),
+    event("task_started", { turn_id: "b" }), call("B"), output("unknown"), output("B", "b"),
+    event("task_complete", { turn_id: "b" }),
+    event("task_started", { turn_id: "c" }), call("C"), output("C", "c")
+  ]);
+  expect((await parseRolloutEvidence(file))?.toolCalls.map(c => c.output)).toEqual(["", "B", "C"]);
+});
+
+it("retains the earlier turn's explicit binding across a rollback of another turn", async () => {
+  const file = await fixture([
+    event("task_started", { turn_id: "a" }), completed("a", user("u", "keep")), call("A"),
+    event("task_started", { turn_id: "b" }), completed("b", user("v", "remove")), call("B"),
+    event("thread_rolled_back", { num_turns: 1 }),
+    output("unknown"), output("removed", "b"), output("A", "a")
+  ]);
+  expect((await parseRolloutEvidence(file))?.toolCalls.map(c => c.output)).toEqual(["A"]);
+});
+
+it("preserves sequential legacy calls when only outputs carry turn IDs", async () => {
+  const file = await fixture([call("A"), output("A", "a"), call("B"), output("B", "b")]);
+  expect((await parseRolloutEvidence(file))?.toolCalls.map(c => c.output)).toEqual(["A", "B"]);
+});

@@ -328,11 +328,10 @@ export async function findLatestProjectRollout(
 }
 
 export async function parseRolloutEvidence(filePath: string): Promise<RolloutEvidence | null> {
-  const pendingCalls = new Map<string, {
-    remaining: number;
-    call?: RolloutToolCall;
-    turnId?: string;
-  }>();
+  type Pending = { remaining: number; call?: RolloutToolCall };
+  const pendingCalls = new Map<string, Map<string | undefined, Pending>>();
+  const callTurns = new WeakMap<RolloutToolCall, string>();
+  const requireTurn = new Set<string>();
   const toolCalls: RolloutToolCall[] = [];
   const messages = new RolloutMessages();
   let sessionId = "";
@@ -371,7 +370,16 @@ export async function parseRolloutEvidence(filePath: string): Promise<RolloutEvi
         if (keep === null) return null;
         while (toolCalls.length > keep) {
           const removed = toolCalls.pop();
-          if (removed?.callId) pendingCalls.delete(removed.callId);
+          if (!removed?.callId) continue;
+          const turns = pendingCalls.get(removed.callId);
+          if (!turns) continue;
+          turns.delete(callTurns.get(removed));
+          if (turns.size === 0) {
+            pendingCalls.delete(removed.callId);
+            requireTurn.delete(removed.callId);
+          } else {
+            requireTurn.add(removed.callId);
+          }
         }
       } else {
         messages.add(payload, sessionId, toolCalls.length);
@@ -392,7 +400,7 @@ export async function parseRolloutEvidence(filePath: string): Promise<RolloutEvi
     if (item.type !== "response_item") continue;
     const metadata = payload.internal_chat_message_metadata_passthrough;
     const turnId = metadata && typeof metadata === "object" && "turn_id" in metadata &&
-      typeof metadata.turn_id === "string" ? metadata.turn_id : messages.currentTurnId;
+      typeof metadata.turn_id === "string" ? metadata.turn_id : undefined;
     if (messages.isRemovedTurn(turnId)) continue;
     const callId = typeof payload.call_id === "string" ? payload.call_id : undefined;
     if (payload.type === "function_call") {
@@ -404,17 +412,31 @@ export async function parseRolloutEvidence(filePath: string): Promise<RolloutEvi
       };
       toolCalls.push(call);
       if (!callId) continue;
-      // Overlapping calls share no reliable output identity. Drain their
-      // results without pairing them, then allow sequential reuse again.
-      const pending = pendingCalls.get(callId);
-      pendingCalls.set(callId, pending
-        ? { remaining: pending.remaining + 1 }
-        : { remaining: 1, call, turnId });
+      const owner = turnId ?? messages.currentTurnId;
+      if (owner) callTurns.set(call, owner);
+      const turns = pendingCalls.get(callId) ?? new Map<string | undefined, Pending>();
+      const pending = turns.get(owner);
+      // Overlapping calls in one turn have no reliable output identity.
+      // Consume their results without pairing them, then allow reuse.
+      turns.set(owner, pending ? { remaining: pending.remaining + 1 } : { remaining: 1, call });
+      if (turns.size > 1) requireTurn.add(callId);
+      pendingCalls.set(callId, turns);
     } else if (payload.type === "function_call_output" && callId) {
-      const pending = pendingCalls.get(callId);
-      if (!pending || (pending.turnId && turnId && pending.turnId !== turnId)) continue;
+      const turns = pendingCalls.get(callId);
+      if (!turns) continue;
+      // Only an explicit turn can disambiguate an older unfinished call.
+      if (!turnId && requireTurn.has(callId)) continue;
+      const owner = !requireTurn.has(callId) && turns.has(undefined)
+        ? undefined
+        : turnId ?? turns.keys().next().value;
+      const pending = turns.get(owner);
+      if (!pending) continue;
       if (pending.call) pending.call.output = readToolOutput(payload.output);
-      if (--pending.remaining === 0) pendingCalls.delete(callId);
+      if (--pending.remaining === 0) turns.delete(owner);
+      if (!turns.size) {
+        pendingCalls.delete(callId);
+        requireTurn.delete(callId);
+      }
     }
   }
 
