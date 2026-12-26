@@ -158,6 +158,7 @@ function pushOmission(
 }
 
 function buildUnsafeTopicOmissions(
+  scope: MemoryScope,
   diagnostics: TopicFileDiagnostic[],
   entries: MemoryEntry[]
 ): StartupMemoryOmission[] {
@@ -171,16 +172,16 @@ function buildUnsafeTopicOmissions(
   );
 
   return entries
-    .filter((entry) => unsafeTopics.has(`${entry.scope}:${entry.topic}`))
+    .filter((entry) => unsafeTopics.has(`${scope}:${entry.topic}`))
     .map((entry) => ({
-      scope: entry.scope,
+      scope,
       topic: entry.topic,
       id: entry.id,
       summary: entry.summary,
       reason: "unsafe-topic",
       target: "highlight",
       stage: "selection",
-      unsafeTopicReason: unsafeReasonByTopicKey.get(`${entry.scope}:${entry.topic}`)
+      unsafeTopicReason: unsafeReasonByTopicKey.get(`${scope}:${entry.topic}`)
     }));
 }
 
@@ -341,7 +342,8 @@ export async function compileStartupMemory(
       scope,
       state: "active"
     });
-    omissions.push(...buildUnsafeTopicOmissions(unsafeTopicDiagnostics, allActiveEntries));
+    // Topic safety belongs to the scanned directory, even if entry metadata names another scope.
+    omissions.push(...buildUnsafeTopicOmissions(scope, unsafeTopicDiagnostics, allActiveEntries));
     for (const diagnostic of unsafeTopicDiagnostics) {
       if (!diagnostic.safeToRewrite) {
         unsafeTopicKeys.add(`${diagnostic.scope}:${diagnostic.topic}`);
@@ -356,7 +358,7 @@ export async function compileStartupMemory(
         !unsafeTopicDiagnostics.some(
           (diagnostic) =>
             !diagnostic.safeToRewrite &&
-            diagnostic.scope === entry.scope &&
+            diagnostic.scope === scope &&
             diagnostic.topic === entry.topic
         )
     );
