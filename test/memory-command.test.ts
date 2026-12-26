@@ -8,9 +8,12 @@ import { toManualMutationForgetPayload } from "../src/lib/commands/manual-mutati
 import { configPaths } from "../src/lib/config/load-config.js";
 import { detectProjectContext } from "../src/lib/domain/project-context.js";
 import { MemoryStore } from "../src/lib/domain/memory-store.js";
+import { isSyncRecoveryRecord } from "../src/lib/domain/recovery-records.js";
+import { SyncService } from "../src/lib/domain/sync-service.js";
 import type { AppConfig, ManualMutationReviewEntry, MemoryCommandOutput } from "../src/lib/types.js";
 import {
   makeAppConfig,
+  makeRolloutFixture,
   writeCamConfig
 } from "./helpers/cam-test-fixtures.js";
 import { runCli } from "./helpers/cli-runner.js";
@@ -1453,6 +1456,57 @@ describe("runMemory", () => {
     });
     expect(output.omittedTopicFileCount).toBeGreaterThanOrEqual(1);
   });
+
+  it.each(["rejectedOperations", "conflicts"])(
+    "warns about malformed sync recovery %s and preserves the marker during retry",
+    async (field) => {
+      process.env.HOME = await tempDir("cam-memory-recovery-home-");
+      const cwd = await tempDir("cam-memory-recovery-project-");
+      const autoMemoryDirectory = await tempDir("cam-memory-recovery-root-");
+      await writeCamConfig(cwd, makeAppConfig(), { autoMemoryDirectory });
+      const project = detectProjectContext(cwd);
+      const service = new SyncService(project, makeAppConfig({ autoMemoryDirectory }));
+      const store = service.memoryStore;
+      await store.ensureLayout();
+      const rolloutPath = path.join(cwd, "rollout.jsonl");
+      await fs.writeFile(rolloutPath, makeRolloutFixture(cwd, "Always run pnpm test before submitting."));
+      const marker = {
+        recordedAt: "2026-03-18T00:00:00.000Z",
+        projectId: project.projectId,
+        worktreeId: project.worktreeId,
+        rolloutPath,
+        sessionId: "session-1",
+        configuredExtractorMode: "heuristic",
+        configuredExtractorName: "heuristic",
+        actualExtractorMode: "heuristic",
+        actualExtractorName: "heuristic",
+        status: "no-op",
+        appliedCount: 0,
+        scopesTouched: [],
+        failedStage: "audit-write",
+        failureMessage: "audit failed",
+        auditEntryWritten: false
+      };
+
+      const file = store.getSyncRecoveryPath();
+      const original = JSON.stringify({ ...marker, [field]: "legacy" });
+      await fs.writeFile(file, original);
+      const warning = "Sync recovery record could not be read: Invalid sync recovery record";
+      expect(await runMemory({ cwd })).toContain(warning);
+      const output = JSON.parse(await runMemory({ cwd, json: true })) as MemoryCommandOutput;
+      expect(output.pendingSyncRecovery).toBeNull();
+      expect(output.warnings).toContainEqual(expect.stringContaining(warning));
+      await expect(service.syncRollout(rolloutPath, true)).rejects.toThrow("Invalid sync recovery record");
+      expect(await fs.readFile(file, "utf8")).toBe(original);
+
+      for (const invalid of [false, 0, {}, { length: 1 }, new Array(1), [null]]) {
+        expect(isSyncRecoveryRecord({ ...marker, [field]: invalid })).toBe(false);
+      }
+      expect(isSyncRecoveryRecord(marker)).toBe(true);
+      await fs.writeFile(file, JSON.stringify({ ...marker, [field]: null }));
+      expect(await store.readSyncRecoveryRecord()).toMatchObject({ [field]: [] });
+    }
+  );
 
   it("ignores a corrupted sync recovery marker instead of crashing the reviewer surface", async () => {
     const homeDir = await tempDir("cam-memory-bad-recovery-home-");
