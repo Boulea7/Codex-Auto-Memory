@@ -12,6 +12,7 @@ import {
   makeRolloutFixture,
   writeCamConfig
 } from "./helpers/cam-test-fixtures.js";
+import { restoreOptionalEnv } from "./helpers/env.js";
 
 const tempDirs: string[] = [];
 const originalHome = process.env.HOME;
@@ -116,7 +117,7 @@ function teamWorkflowContents(entryId: string, summary: string, detail: string):
 }
 
 afterEach(async () => {
-  process.env.HOME = originalHome;
+  restoreOptionalEnv("HOME", originalHome);
   await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
 });
 
@@ -2054,6 +2055,35 @@ describe("dream sidecar", () => {
       candidateId: durableCandidate?.candidateId,
       status: "pending"
     });
+  });
+
+  it("keeps the adoption and records its timestamp when the audit append fails", async () => {
+    process.env.HOME = await tempDir("cam-adoption-home-");
+    const cwd = await tempDir("cam-adoption-project-");
+    const memoryRoot = await tempDir("cam-adoption-memory-");
+    await writeCamConfig(cwd, makeAppConfig({ dreamSidecarEnabled: true }), {
+      autoMemoryDirectory: memoryRoot,
+      dreamSidecarEnabled: true
+    });
+    const rollout = path.join(cwd, "subagent.jsonl");
+    await fs.writeFile(rollout, subagentRolloutFixture(cwd));
+    const build = JSON.parse(await runDream("build", { cwd, rollout, json: true }));
+    const queue = JSON.parse(await runDream("candidates", { cwd, json: true }));
+    const { candidateId } = queue.entries[0];
+
+    await fs.rename(build.candidateAuditPath, `${build.candidateAuditPath}.saved`);
+    await fs.mkdir(build.candidateAuditPath);
+    await expect(runDream("adopt", { cwd, candidateId, json: true })).rejects.toThrow();
+
+    const recovery = JSON.parse(await fs.readFile(build.candidateRecoveryPath, "utf8"));
+    expect(recovery).toMatchObject({ candidateId, failedStage: "adoption-write" });
+    const registry = JSON.parse(await fs.readFile(recovery.registryPath, "utf8"));
+    expect(registry.updatedAt).toBe(recovery.recordedAt);
+    expect(registry.entries).toContainEqual(expect.objectContaining({
+      candidateId,
+      status: "pending",
+      adoption: expect.objectContaining({ adoptedAt: recovery.recordedAt })
+    }));
   });
 
   it("writes candidate recovery markers when review or promote audit append fails", async () => {
