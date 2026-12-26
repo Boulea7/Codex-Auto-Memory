@@ -25,6 +25,8 @@ flowchart TD
 
 包装器按下表顺序组装上下文。两条 `--print-startup` 命令分别预览其中一段。实际启动还取决于 [Codex CLI 是否接受包装器参数](./native-migration.md)。
 
+设置 `CAM_WRAPPER_INJECTION=mcp` 后，包装器每次启动或恢复时编译一次快照。它用独立的随机名称注册本次运行所需的 stdio MCP 服务，通过 `omit_tools_from=["deferred","code_mode"]` 请求直接加载该服务，并将快照作为 JSON 放入命名空间说明。无参只读工具 `snapshot` 只能返回相同内容。无需安装检索服务，也不会改写 Codex 配置文件、已有指令、提示或标准输入。退出后的同步和会话保存仍由原有开关控制。
+
 | 区块 | 何时出现 | 如何检查 |
 | --- | --- | --- |
 | Session Continuity | 开启 `sessionContinuityAutoLoad` 且存在合并后的会话状态，默认上限 60 行 | `cam session load --print-startup` |

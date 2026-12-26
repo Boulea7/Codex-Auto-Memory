@@ -3,7 +3,7 @@ import { configDefaults, defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     // Tests set their own HOME and opt in to profile and session overrides per fixture.
-    env: { CODEX_HOME: "", CAM_CODEX_SESSIONS_DIR: "" },
+    env: { CODEX_HOME: "", CAM_CODEX_SESSIONS_DIR: "", CAM_WRAPPER_INJECTION: "" },
     exclude: [...configDefaults.exclude, "**/.worktrees/**", "**/worktrees/**"],
     execArgv: ["--max-old-space-size=6144"],
     fileParallelism: false,
