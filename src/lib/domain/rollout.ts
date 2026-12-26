@@ -195,12 +195,6 @@ async function sortRolloutsByCreatedAtThenMtime(metas: RolloutMeta[]): Promise<R
     .map((item) => item.meta);
 }
 
-async function sortRolloutsByMtimeThenPath(metas: RolloutMeta[]): Promise<RolloutMeta[]> {
-  return (await attachRolloutMtime(metas))
-    .sort(compareByMtimeThenPath)
-    .map((item) => item.meta);
-}
-
 export async function readRolloutMeta(filePath: string): Promise<RolloutMeta | null> {
   for await (const line of readRolloutLines(filePath)) {
     let item: JsonLine;

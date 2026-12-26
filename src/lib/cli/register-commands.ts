@@ -526,7 +526,7 @@ export function registerCommands(program: Command): void {
         "all"
       )
   ).action(
-    withStdout(async (options, command) => {
+    withStdout(async (_options, command) => {
       const parent = command.parent;
       const subcommandOptions = command.opts() as Record<string, unknown>;
       const subcommandJson =

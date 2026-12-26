@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { buildRuntimeContext } from "../runtime/runtime-context.js";
 import {
   buildDreamSnapshot,
-  ensureDreamSidecarFresh,
   inspectDreamSidecar,
   persistDreamSnapshot
 } from "../domain/dream-sidecar.js";
@@ -11,7 +10,6 @@ import {
   buildInstructionProposal,
   getDreamCandidate,
   getDreamCandidateProposalArtifactPath,
-  getLatestDreamProposalCandidate,
   buildInstructionReviewLane,
   listDreamCandidates,
   markDreamCandidateManualApplied,

@@ -32,14 +32,6 @@ const sectionPlaceholders = {
 
 type SessionSectionKey = keyof typeof sectionTitles;
 
-const itemSectionKeys = [
-  "confirmedWorking",
-  "triedAndFailed",
-  "notYetTried",
-  "incompleteNext",
-  "filesDecisionsEnvironment"
-] satisfies SessionSectionKey[];
-
 function sanitizeText(input: string, maxLength: number): string {
   const normalized = input.replace(/\s+/g, " ").trim();
   if (!normalized || containsSensitiveContent(normalized)) {
