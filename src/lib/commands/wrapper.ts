@@ -1,3 +1,5 @@
+import { realpath } from "node:fs/promises";
+import path from "node:path";
 import { compileStartupMemory } from "../domain/startup-memory.js";
 import { formatSessionContinuityDiagnostics } from "../domain/session-continuity-diagnostics.js";
 import { persistSessionContinuity } from "../domain/session-continuity-persistence.js";
@@ -13,6 +15,7 @@ import { buildRuntimeContext } from "../runtime/runtime-context.js";
 import { codexChildEnv } from "../util/codex-home.js";
 import { runCommand } from "../util/process.js";
 import { RolloutSessionSource } from "../runtime/rollout-session-source.js";
+import { withStartupMcp } from "../runtime/startup-mcp.js";
 import { WrapperRuntimeInjector } from "../runtime/wrapper-injector.js";
 
 const sessionSource = new RolloutSessionSource();
@@ -165,31 +168,60 @@ async function saveSessionContinuity(
     : null;
 }
 
+// Keep the wrapper's project selection and the child's argv intact. The MCP
+// server also checks its actual cwd, including when Codex resumes a session.
+async function checkStartupTarget(cwd: string, args: string[]): Promise<void> {
+  const tokens = args.values();
+  for (const arg of tokens) {
+    if (arg === "--") {
+      break;
+    }
+    if (arg === "--remote" || arg.startsWith("--remote=")) {
+      throw new Error("CAM startup MCP requires a local Codex session without --remote.");
+    }
+
+    const target = arg === "-C" || arg === "--cd"
+      ? tokens.next().value
+      : /^(?:-C=?|--cd=)(.*)$/s.exec(arg)?.[1];
+    if (target && (await realpath(path.resolve(cwd, target))) !== (await realpath(cwd))) {
+      throw new Error(
+        "CAM startup MCP requires the same working directory. Run cd to the target before running cam."
+      );
+    }
+  }
+}
+
 export async function runWrappedCodex(
   cwd: string,
   mode: "run" | "exec" | "resume",
   forwardedArgs: string[]
 ): Promise<number> {
+  const useMcp = process.env.CAM_WRAPPER_INJECTION === "mcp";
+  if (useMcp) {
+    await checkStartupTarget(cwd, forwardedArgs);
+  }
   const runtime = await buildRuntimeContext(cwd);
   const startup = await compileStartupPayload(cwd);
-  const existingBaseInstructions = await readCodexBaseInstructions();
+  const existingBaseInstructions = useMcp ? "" : await readCodexBaseInstructions();
   const before = await listRolloutFiles();
   const startedAtMs = Date.now();
 
-  const args = await runtimeInjector.buildArgs(
-    mode,
-    forwardedArgs,
-    existingBaseInstructions,
-    startup
-  );
+  const run = async (args: string[]) => {
+    let env = codexChildEnv();
+    if (useMcp) {
+      // The opt-in belongs to this launch, not nested cam invocations.
+      env = { ...env };
+      delete env.CAM_WRAPPER_INJECTION;
+    }
+    const exitCode = await runCommand(runtime.loadedConfig.config.codexBinary, args, cwd, env);
+    return { exitCode, endedAtMs: Date.now() };
+  };
 
-  const exitCode = await runCommand(
-    runtime.loadedConfig.config.codexBinary,
-    args,
-    cwd,
-    codexChildEnv()
-  );
-  const endedAtMs = Date.now();
+  const { exitCode, endedAtMs } = useMcp
+    ? await withStartupMcp(cwd, startup, (overrides) =>
+        run([...overrides, ...(mode === "run" ? [] : [mode]), ...forwardedArgs])
+      )
+    : await run(await runtimeInjector.buildArgs(mode, forwardedArgs, existingBaseInstructions, startup));
 
   const messages: string[] = [];
   let syncError: unknown = null;

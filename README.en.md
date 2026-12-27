@@ -19,7 +19,7 @@ cam memory --print-startup
 
 Check for `camdemo` in both results and preview. Use `cam session status` to inspect continuity settings.
 
-`cam run` requires a [compatible Codex CLI](./docs/native-migration.en.md). If Codex rejects `base_instructions`, the session cannot start. Manual search still works. The default extractor calls Codex with session data. Keep secrets out of logs.
+By default, `cam run` requires Codex to accept `base_instructions`. If your CLI rejects it and supports direct MCP tool descriptions, try [`CAM_WRAPPER_INJECTION=mcp cam run`](./docs/native-migration.en.md) only in trusted projects. This sends startup memory to the model and may leave it in session history. The default extractor also sends session data to Codex. Keep secrets out of both.
 
 [Documentation hub (English)](./docs/README.en.md) · [Repository map](./CONTRIBUTING.md#repository-map) · [Changelog](./CHANGELOG.md)
 

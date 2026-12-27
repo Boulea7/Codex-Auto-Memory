@@ -19,7 +19,7 @@ cam memory --print-startup
 
 确认搜索结果和预览中都有 `camdemo`。用 `cam session status` 查看会话衔接设置。
 
-`cam run` 需要[兼容的 Codex CLI](./docs/native-migration.md)。如果 Codex 拒绝 `base_instructions`，会话无法启动，仍可手动检索。默认提取器会调用 Codex 处理会话记录，请勿记录敏感信息。
+默认的 `cam run` 需要 Codex 接受 `base_instructions`。若 CLI 拒绝该参数且支持直接加载 MCP 工具说明，请仅在可信项目中用 [`CAM_WRAPPER_INJECTION=mcp cam run`](./docs/native-migration.md)。这会把启动记忆发给模型，内容可能留在会话历史中。默认提取器也会将会话记录交给 Codex，请勿包含敏感信息。
 
 [文档中心（简体中文）](./docs/README.md) · [代码索引](./CONTRIBUTING.md#repository-map) · [更新记录](./CHANGELOG.md)
 
